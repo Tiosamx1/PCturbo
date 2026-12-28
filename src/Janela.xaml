@@ -1,0 +1,133 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="PC Turbo" Width="1380" Height="840" MinWidth="1120" MinHeight="640" WindowStartupLocation="CenterScreen"
+        Background="#080B10" Foreground="#E6EEF4" FontFamily="Segoe UI" FontSize="14" UseLayoutRounding="True">
+  <WindowChrome.WindowChrome><WindowChrome CaptionHeight="40" ResizeBorderThickness="6" GlassFrameThickness="0,0,0,1" CornerRadius="0"/></WindowChrome.WindowChrome>
+  <Window.Resources>
+    <FontFamily x:Key="Tec">Bahnschrift, Segoe UI</FontFamily>
+    <Style TargetType="Button">
+      <Setter Property="Foreground" Value="#E6EEF4"/><Setter Property="Background" Value="#16202A"/><Setter Property="BorderBrush" Value="#2C3B49"/>
+      <Setter Property="Padding" Value="18,9"/><Setter Property="Margin" Value="0,0,8,0"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+        <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="3" BorderThickness="1" BorderBrush="{TemplateBinding BorderBrush}">
+          <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="#38D9E6"/></Trigger>
+          <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="#E6EEF4"/></Trigger>
+          <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4"/></Trigger>
+        </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style x:Key="Principal" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="Background" Value="#38D9E6"/><Setter Property="BorderBrush" Value="#38D9E6"/><Setter Property="Foreground" Value="#051014"/><Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style x:Key="Barra" TargetType="Button"><Setter Property="Foreground" Value="#93A3B1"/><Setter Property="FontFamily" Value="Segoe MDL2 Assets"/><Setter Property="FontSize" Value="10"/><Setter Property="Width" Value="46"/><Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button"><Border x:Name="b" Background="Transparent"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+        <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#1F2B37"/><Setter Property="Foreground" Value="#E6EEF4"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
+    <Style x:Key="Chip" TargetType="RadioButton">
+      <Setter Property="Foreground" Value="#C4D0DA"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
+        <Border x:Name="b" Background="#111922" BorderBrush="#2C3B49" BorderThickness="1" CornerRadius="3" Padding="16,9"><ContentPresenter/></Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="#5D7384"/></Trigger>
+          <Trigger Property="IsChecked" Value="True"><Setter TargetName="b" Property="Background" Value="#0F3339"/><Setter TargetName="b" Property="BorderBrush" Value="#38D9E6"/><Setter Property="Foreground" Value="#FFFFFF"/></Trigger>
+          <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="#E6EEF4"/></Trigger>
+        </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
+    <Style TargetType="TextBox"><Setter Property="Background" Value="#111922"/><Setter Property="Foreground" Value="#E6EEF4"/><Setter Property="CaretBrush" Value="#38D9E6"/><Setter Property="Padding" Value="10,8"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TextBox"><Border x:Name="b" Background="{TemplateBinding Background}" BorderBrush="#2C3B49" BorderThickness="1" CornerRadius="3"><ScrollViewer x:Name="PART_ContentHost"/></Border>
+        <ControlTemplate.Triggers><Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="#38D9E6"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
+    <Style TargetType="CheckBox"><Setter Property="Cursor" Value="Hand"/><Setter Property="VerticalAlignment" Value="Top"/><Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="CheckBox"><Border x:Name="t" Width="38" Height="20" CornerRadius="10" Background="#1C2732" BorderBrush="#3A4C5C" BorderThickness="1"><Border x:Name="k" Width="12" Height="12" CornerRadius="6" Background="#93A3B1" HorizontalAlignment="Left" Margin="3,0"/></Border>
+        <ControlTemplate.Triggers><Trigger Property="IsChecked" Value="True"><Setter TargetName="t" Property="Background" Value="#0F3F46"/><Setter TargetName="t" Property="BorderBrush" Value="#38D9E6"/><Setter TargetName="k" Property="Background" Value="#38D9E6"/><Setter TargetName="k" Property="HorizontalAlignment" Value="Right"/></Trigger>
+          <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="t" Property="BorderBrush" Value="#E6EEF4"/></Trigger><Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.35"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
+    <Style TargetType="TabControl"><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TabControl"><DockPanel>
+      <Border DockPanel.Dock="Left" Width="196" BorderBrush="#17212B" BorderThickness="0,0,1,0"><StackPanel IsItemsHost="True" Margin="0,8,0,0"/></Border>
+      <ContentPresenter ContentSource="SelectedContent" Margin="28,8,20,0"/></DockPanel></ControlTemplate></Setter.Value></Setter></Style>
+    <Style TargetType="TabItem"><Setter Property="Foreground" Value="#93A3B1"/><Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TabItem"><Border x:Name="b" Background="Transparent" BorderBrush="Transparent" BorderThickness="3,0,0,0" Padding="19,13" Cursor="Hand"><StackPanel Orientation="Horizontal">
+          <TextBlock Text="{TemplateBinding Tag}" FontFamily="Segoe MDL2 Assets" FontSize="17" Width="32" VerticalAlignment="Center"/><ContentPresenter ContentSource="Header" VerticalAlignment="Center"/></StackPanel></Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="#E6EEF4"/></Trigger>
+          <Trigger Property="IsSelected" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="#38D9E6"/><Setter TargetName="b" Property="Background"><Setter.Value><LinearGradientBrush EndPoint="1,0"><GradientStop Color="#2438D9E6"/><GradientStop Color="#0038D9E6" Offset="1"/></LinearGradientBrush></Setter.Value></Setter><Setter Property="Foreground" Value="#FFFFFF"/></Trigger>
+          <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="b" Property="Background" Value="#1C2732"/></Trigger>
+        </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
+    <Style x:Key="Cartao" TargetType="Border"><Setter Property="Background" Value="#0E151D"/><Setter Property="BorderBrush" Value="#1A2530"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="4"/><Setter Property="Padding" Value="16"/><Setter Property="Margin" Value="0,0,0,8"/></Style>
+    <Style x:Key="Sub" TargetType="TextBlock"><Setter Property="Foreground" Value="#93A3B1"/><Setter Property="TextWrapping" Value="Wrap"/></Style>
+    <Style x:Key="Pag" TargetType="TextBlock"><Setter Property="FontFamily" Value="{StaticResource Tec}"/><Setter Property="FontSize" Value="26"/><Setter Property="Margin" Value="0,0,0,14"/></Style>
+    <Style x:Key="Tit" TargetType="TextBlock"><Setter Property="FontFamily" Value="{StaticResource Tec}"/><Setter Property="FontSize" Value="17"/><Setter Property="Margin" Value="0,14,0,8"/></Style>
+    <Style x:Key="Polegar" TargetType="Thumb"><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Thumb"><Border Background="#2F3F4D" CornerRadius="3" Margin="4,0"/></ControlTemplate></Setter.Value></Setter></Style>
+    <Style x:Key="Vazio" TargetType="RepeatButton"><Setter Property="Focusable" Value="False"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RepeatButton"><Border Background="Transparent"/></ControlTemplate></Setter.Value></Setter></Style>
+    <Style TargetType="ScrollBar"><Setter Property="Width" Value="14"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ScrollBar"><Grid Background="Transparent"><Track x:Name="PART_Track" IsDirectionReversed="True">
+      <Track.DecreaseRepeatButton><RepeatButton Command="ScrollBar.PageUpCommand" Style="{StaticResource Vazio}"/></Track.DecreaseRepeatButton>
+      <Track.Thumb><Thumb Style="{StaticResource Polegar}"/></Track.Thumb>
+      <Track.IncreaseRepeatButton><RepeatButton Command="ScrollBar.PageDownCommand" Style="{StaticResource Vazio}"/></Track.IncreaseRepeatButton></Track></Grid></ControlTemplate></Setter.Value></Setter></Style>
+  </Window.Resources>
+  <Grid x:Name="Raiz"><Grid.RowDefinitions><RowDefinition Height="40"/><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="34"/></Grid.RowDefinitions>
+    <Grid.ColumnDefinitions><ColumnDefinition Width="196"/><ColumnDefinition/><ColumnDefinition x:Name="ColPc" Width="450"/></Grid.ColumnDefinitions>
+    <DockPanel Grid.ColumnSpan="3">
+      <Button x:Name="Fechar" DockPanel.Dock="Right" Content="&#xE8BB;" Style="{StaticResource Barra}" AutomationProperties.Name="Fechar"/><Button x:Name="Maximizar" DockPanel.Dock="Right" Content="&#xE922;" Style="{StaticResource Barra}" AutomationProperties.Name="Maximizar"/><Button x:Name="Minimizar" DockPanel.Dock="Right" Content="&#xE921;" Style="{StaticResource Barra}" AutomationProperties.Name="Minimizar"/>
+      <Button x:Name="Atualizar" DockPanel.Dock="Right" Style="{StaticResource Principal}" WindowChrome.IsHitTestVisibleInChrome="True" FontSize="13" Padding="14,4" Margin="0,5,14,5" Visibility="Collapsed"/>
+      <StackPanel Orientation="Horizontal" Margin="22,0"><Path Data="M9,0 L0,11 L7,11 L4,20 L15,7 L8,7 Z" Fill="#38D9E6" VerticalAlignment="Center" Margin="0,0,11,0"/><TextBlock Text="PC Turbo" FontFamily="{StaticResource Tec}" FontSize="17" VerticalAlignment="Center"/></StackPanel>
+    </DockPanel>
+    <Border x:Name="Aviso" Grid.Row="1" Grid.ColumnSpan="3" Background="#0F3339" Padding="24,12" Visibility="Collapsed"><DockPanel>
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"><Button x:Name="AvisoRevisar" Content="Revisar setup" Style="{StaticResource Principal}"/><Button x:Name="AvisoOk" Content="Está certo" Margin="0"/></StackPanel>
+      <TextBlock x:Name="AvisoTexto" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,24,0"/></DockPanel></Border>
+    <TabControl x:Name="Abas" Grid.Row="2" Grid.ColumnSpan="2">
+      <TabItem Header="Painel" Tag="&#xE9D9;"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="0,0,8,0">
+        <TextBlock Style="{StaticResource Pag}" Text="Painel"/>
+        <UniformGrid x:Name="Medidores" Columns="4"/>
+        <Border Style="{StaticResource Cartao}"><StackPanel><TextBlock Text="Uso nos últimos 90 segundos" Style="{StaticResource Sub}" Margin="0,0,0,10"/><Border x:Name="HistGrafico"/></StackPanel></Border>
+        <Border Style="{StaticResource Cartao}"><DockPanel>
+          <StackPanel DockPanel.Dock="Left" Width="130"><TextBlock Style="{StaticResource Sub}" Text="Nota do PC"/><TextBlock x:Name="Nota" FontFamily="{StaticResource Tec}" FontSize="44" Text="..."/></StackPanel>
+          <TextBlock x:Name="NotaTexto" Style="{StaticResource Sub}" VerticalAlignment="Center"/></DockPanel></Border>
+        <Border Style="{StaticResource Cartao}"><StackPanel>
+          <TextBlock Style="{StaticResource Tit}" Margin="0,0,0,6" Text="Descubra o que limita seu FPS"/>
+          <TextBlock Style="{StaticResource Sub}" Text="Inicie a medição, jogue por uns 10 minutos sem limite de FPS e volte aqui para parar."/>
+          <Button x:Name="Medir" Content="Iniciar medição" Style="{StaticResource Principal}" HorizontalAlignment="Left" Margin="0,12,0,0"/>
+          <TextBlock x:Name="MedirTexto" TextWrapping="Wrap" Margin="0,12,0,0"/></StackPanel></Border>
+      </StackPanel></ScrollViewer></TabItem>
+      <TabItem x:Name="AbaPc" Header="Meu PC" Tag="&#xE977;"><DockPanel Width="320" HorizontalAlignment="Left">
+        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Pag}" Text="Meu PC"/>
+        <Button x:Name="Editar" DockPanel.Dock="Bottom" Content="Editar setup" HorizontalAlignment="Left" Margin="0,12,0,0"/>
+        <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="ListaPartes" Margin="0,0,4,0"/></ScrollViewer></DockPanel></TabItem>
+      <TabItem Header="Diagnóstico" Tag="&#xE9F9;"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="0,0,8,0">
+        <TextBlock Style="{StaticResource Pag}" Text="Diagnóstico"/>
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,12"><Button x:Name="Analisar" Content="Analisar de novo" Style="{StaticResource Principal}"/><Button x:Name="SalvarRel" Content="Salvar relatório"/></StackPanel>
+        <ItemsControl x:Name="ListaProblemas"><ItemsControl.ItemTemplate><DataTemplate><Border Style="{StaticResource Cartao}"><DockPanel>
+          <Border DockPanel.Dock="Left" Width="3" Background="{Binding Cor, Mode=OneWay}" Margin="-16,-16,16,-16"/>
+          <StackPanel><DockPanel><TextBlock DockPanel.Dock="Right" Text="{Binding Nivel, Mode=OneWay}" Foreground="{Binding Cor, Mode=OneWay}" FontFamily="{StaticResource Tec}" FontSize="13" Margin="16,0,0,0"/><TextBlock Text="{Binding Titulo}" FontWeight="SemiBold" TextWrapping="Wrap"/></DockPanel><TextBlock Text="{Binding Texto}" Style="{StaticResource Sub}" Margin="0,4,0,0"/></StackPanel></DockPanel></Border></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+        <TextBlock Style="{StaticResource Tit}" Text="Peças do computador"/>
+        <Border Style="{StaticResource Cartao}"><ItemsControl x:Name="ListaPecas"><ItemsControl.ItemTemplate><DataTemplate><DockPanel Margin="0,5">
+          <TextBlock Text="{Binding Nome}" Style="{StaticResource Sub}" Width="190"/><TextBlock Text="{Binding Valor}" TextWrapping="Wrap"/></DockPanel></DataTemplate></ItemsControl.ItemTemplate></ItemsControl></Border>
+      </StackPanel></ScrollViewer></TabItem>
+      <TabItem Header="Otimizar" Tag="&#xE945;"><DockPanel>
+        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Pag}" Text="Otimizar"/>
+        <WrapPanel x:Name="OtNav" DockPanel.Dock="Top" Margin="0,0,0,8"/><Grid x:Name="OtCorpo"><DockPanel x:Name="OtWindows">
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,12,0,0"><Button x:Name="Aplicar" Content="Aplicar marcados" Style="{StaticResource Principal}"/><Button x:Name="Desfazer" Content="Desfazer tudo"/></StackPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto"><ItemsControl x:Name="ListaAjustes" Margin="0,0,8,0"><ItemsControl.ItemTemplate><DataTemplate><Border Style="{StaticResource Cartao}"><DockPanel>
+          <CheckBox IsChecked="{Binding Marcado}" IsEnabled="{Binding PodeMarcar, Mode=OneWay}" AutomationProperties.Name="{Binding Titulo}" Margin="0,1,14,0"/>
+          <StackPanel><DockPanel><TextBlock DockPanel.Dock="Right" Text="{Binding Estado, Mode=OneWay}" Foreground="{Binding CorEstado, Mode=OneWay}" Margin="16,0,0,0"/><TextBlock Text="{Binding Titulo}" FontWeight="SemiBold" TextWrapping="Wrap"/></DockPanel><TextBlock Text="{Binding Texto}" Style="{StaticResource Sub}" Margin="0,4,0,0"/></StackPanel></DockPanel></Border></DataTemplate></ItemsControl.ItemTemplate></ItemsControl></ScrollViewer></DockPanel></Grid></DockPanel></TabItem>
+      <TabItem Header="Inicialização" Tag="&#xE7E8;"><DockPanel>
+        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Pag}" Margin="0,0,0,4" Text="Inicialização"/>
+        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Sub}" Margin="0,0,0,14" Text="Desligue os programas que não precisam abrir junto com o Windows. Eles continuam instalados."/>
+        <ScrollViewer VerticalScrollBarVisibility="Auto"><ItemsControl x:Name="ListaInicio" Margin="0,0,8,0"><ItemsControl.ItemTemplate><DataTemplate><Border Style="{StaticResource Cartao}" Padding="16,12"><DockPanel>
+          <CheckBox Tag="{Binding}" IsChecked="{Binding Ligado, Mode=OneWay}" IsEnabled="{Binding PodeMudar, Mode=OneWay}" AutomationProperties.Name="{Binding Nome}" VerticalAlignment="Center" Margin="0,0,14,0"/>
+          <StackPanel><TextBlock Text="{Binding Nome}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock Text="{Binding Comando}" Foreground="#93A3B1" FontSize="12" TextTrimming="CharacterEllipsis" ToolTip="{Binding Comando}"/></StackPanel></DockPanel></Border></DataTemplate></ItemsControl.ItemTemplate></ItemsControl></ScrollViewer></DockPanel></TabItem>
+      <TabItem Header="Upgrades" Tag="&#xE74A;"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="0,0,8,0">
+        <TextBlock Style="{StaticResource Pag}" Margin="0,0,0,4" Text="Upgrades"/>
+        <TextBlock Style="{StaticResource Sub}" Margin="0,0,0,14" Text="Em ordem de prioridade para o seu setup. Antes de comprar, confirme com a medição do Painel."/>
+        <ItemsControl x:Name="ListaUpgrades"><ItemsControl.ItemTemplate><DataTemplate><Border Style="{StaticResource Cartao}"><DockPanel>
+          <TextBlock Text="{Binding Ordem}" FontFamily="{StaticResource Tec}" FontSize="26" Foreground="#38D9E6" Width="38" Margin="0,-5,0,0"/>
+          <StackPanel><DockPanel><TextBlock DockPanel.Dock="Right" Text="{Binding Custo}" Foreground="#FFB547" Margin="16,0,0,0"/><TextBlock Text="{Binding Titulo}" FontWeight="SemiBold" TextWrapping="Wrap"/></DockPanel>
+          <TextBlock Text="{Binding Texto}" Style="{StaticResource Sub}" Margin="0,4,0,0"/></StackPanel></DockPanel></Border></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+      </StackPanel></ScrollViewer></TabItem>
+    </TabControl>
+    <Grid x:Name="Assistente" Grid.Row="2" Grid.ColumnSpan="2" Background="#080B10" Visibility="Collapsed"/>
+    <Border x:Name="Palco" Grid.Row="2" Grid.Column="2" Margin="0,0,16,0" BorderBrush="#17212B" BorderThickness="1" CornerRadius="4" ClipToBounds="True" Cursor="SizeAll">
+      <Border.Background><RadialGradientBrush Center="0.5,0.45" RadiusX="0.8" RadiusY="0.6"><GradientStop Color="#17222E"/><GradientStop Color="#0A0E14" Offset="1"/></RadialGradientBrush></Border.Background>
+      <Grid><Viewport3D x:Name="Vista" ClipToBounds="True"/><Canvas x:Name="Etiquetas" IsHitTestVisible="False"/>
+        <TextBlock x:Name="PalcoTexto" Text="Montando seu PC..." Style="{StaticResource Sub}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        <StackPanel x:Name="PalcoBotoes" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="8,0,0,14" Cursor="Arrow" Visibility="Collapsed">
+          <Button x:Name="Separar" Content="Separar peças" Padding="13,7"/><Button x:Name="Luzes" Content="Luzes" Padding="13,7"/><Button x:Name="Centralizar" Content="Centralizar" Padding="13,7"/><Button x:Name="Ampliar" Content="Ampliar" Padding="13,7"/></StackPanel>
+      </Grid></Border>
+    <TextBlock x:Name="Rodape" Grid.Row="3" Grid.ColumnSpan="3" Style="{StaticResource Sub}" FontSize="12" Margin="24,0" VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Text="Lendo o computador..."/>
+  </Grid>
+</Window>
