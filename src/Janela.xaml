@@ -113,7 +113,9 @@
           <StackPanel><TextBlock Text="{Binding Nome}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock Text="{Binding Comando}" Foreground="#93A3B1" FontSize="12" TextTrimming="CharacterEllipsis" ToolTip="{Binding Comando}"/></StackPanel></DockPanel></Border></DataTemplate></ItemsControl.ItemTemplate></ItemsControl></ScrollViewer></DockPanel></TabItem>
       <TabItem Header="Upgrades" Tag="&#xE74A;"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="0,0,8,0">
         <TextBlock Style="{StaticResource Pag}" Margin="0,0,0,4" Text="Upgrades"/>
-        <TextBlock Style="{StaticResource Sub}" Margin="0,0,0,14" Text="Em ordem de prioridade para o seu setup. Antes de comprar, confirme com a medição do Painel."/>
+        <TextBlock Style="{StaticResource Sub}" Margin="0,0,0,14" Text="Diga quanto quer gastar e veja o que cabe, com preços de hoje."/>
+        <StackPanel x:Name="Orcamento"/>
+        <TextBlock Style="{StaticResource Tit}" Text="Prioridades do seu setup"/><TextBlock Style="{StaticResource Sub}" Margin="0,0,0,12" Text="Antes de comprar, confirme com a medição do Painel."/>
         <ItemsControl x:Name="ListaUpgrades"><ItemsControl.ItemTemplate><DataTemplate><Border Style="{StaticResource Cartao}"><DockPanel>
           <TextBlock Text="{Binding Ordem}" FontFamily="{StaticResource Tec}" FontSize="26" Foreground="#38D9E6" Width="38" Margin="0,-5,0,0"/>
           <StackPanel><DockPanel><TextBlock DockPanel.Dock="Right" Text="{Binding Custo}" Foreground="#FFB547" Margin="16,0,0,0"/><TextBlock Text="{Binding Titulo}" FontWeight="SemiBold" TextWrapping="Wrap"/></DockPanel>

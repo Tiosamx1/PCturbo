@@ -21,6 +21,7 @@ namespace PCTurbo
     }
     class Sugestao
     {
+        public string Filtro, CustoBase; // qual peça mostrar com o preço de hoje
         public string Ordem { get; set; }
         public string Titulo { get; set; }
         public string Custo { get; set; }
@@ -405,28 +406,28 @@ namespace PCTurbo
             if (Notebook)
                 u.Add(new Sugestao { Titulo = "Refrigeração do notebook", Custo = "Barato", Texto = "Processador e placa de vídeo de notebook não são trocáveis. Limpeza interna, pasta térmica nova e uma base que levante a traseira ajudam a manter o FPS estável." });
             else if (am4 && !x3d)
-                u.Add(new Sugestao { Titulo = "Processador: Ryzen 7 5700X3D ou 5800X3D", Custo = "Maior impacto em competitivo",
+                u.Add(new Sugestao { Filtro = "cpu:r5[78]00x3d", Titulo = "Processador: Ryzen 7 5700X3D ou 5800X3D", Custo = "Maior impacto em competitivo",
                     Texto = "Usa o mesmo soquete AM4 e a sua memória DDR4. O cache maior ajuda muito em jogos limitados pelo processador, comum em " + AlturaTela + "p a " + Hz + " Hz" +
                     (Regex.IsMatch(Cpu, @"5500\b|\dG\b") && Regex.IsMatch(Placa, "[BX]5[57]0") ? ", e ainda libera PCIe 4.0 para a placa de vídeo" : "") + ".\nAntes de comprar: confirme o modelo na lista de processadores da sua placa-mãe no site do fabricante e atualize a BIOS. O 5800X3D pede um cooler para 105 W." + trocaCooler + " Compare os preços dos dois, pois rendem quase o mesmo." });
             else if (am5 && !x3d)
-                u.Add(new Sugestao { Titulo = "Processador: Ryzen 7 7800X3D ou 9800X3D", Custo = "Maior impacto em competitivo", Texto = "Usa o mesmo soquete AM5 e a sua memória DDR5. Só vale se a medição durante o jogo apontar o processador como limite." + trocaCooler });
+                u.Add(new Sugestao { Filtro = "cpu:r[79]800x3d", Titulo = "Processador: Ryzen 7 7800X3D ou 9800X3D", Custo = "Maior impacto em competitivo", Texto = "Usa o mesmo soquete AM5 e a sua memória DDR5. Só vale se a medição durante o jogo apontar o processador como limite." + trocaCooler });
             else if (x3d)
                 u.Add(new Sugestao { Titulo = "Processador", Custo = "Não gaste aqui", Texto = "O " + CpuCurto + " já é um dos melhores para jogos no seu soquete." });
             else if (soq.Contains("1700") && Regex.IsMatch(Cpu, "i[35]-"))
-                u.Add(new Sugestao { Titulo = "Processador: Core i5-14600K ou i7-14700K", Custo = "Meça antes", Texto = "Servem no seu soquete LGA1700. Atualize a BIOS antes da troca, pois as versões novas corrigem um problema de tensão desses modelos. Eles também esquentam mais." + trocaCooler });
+                u.Add(new Sugestao { Filtro = "cpu:i14[67]00k", Titulo = "Processador: Core i5-14600K ou i7-14700K", Custo = "Meça antes", Texto = "Servem no seu soquete LGA1700. Atualize a BIOS antes da troca, pois as versões novas corrigem um problema de tensão desses modelos. Eles também esquentam mais." + trocaCooler });
             else
                 u.Add(new Sugestao { Titulo = "Processador", Custo = "Meça antes", Texto = "Use a medição durante o jogo, na aba Painel. Se a placa de vídeo ficar abaixo de 85% sem limite de FPS, o processador é o limite. Em plataformas mais antigas, a troca costuma incluir placa-mãe e memória." });
             var sis = Discos.FirstOrDefault(k => k.Sistema);
             if (sis != null && (sis.GB < 250 || sis.Barramento != "NVMe"))
-                u.Add(new Sugestao { Titulo = "SSD NVMe de 1 TB para Windows e jogos", Custo = "Conforto, não FPS",
+                u.Add(new Sugestao { Filtro = "ssd:ssd1000", Titulo = "SSD NVMe de 1 TB para Windows e jogos", Custo = "Conforto, não FPS",
                     Texto = "Seu Windows está num disco de " + sis.GB.ToString("0") + " GB. Um NVMe maior acelera abertura e carregamentos e acaba com o aperto de espaço. Antes, confira se há um slot M.2 livre na placa-mãe." });
             if (!Notebook && VramGB < 2)
-                u.Add(new Sugestao { Titulo = "Placa de vídeo dedicada", Custo = "Maior impacto em jogos", Texto = "O PC usa o vídeo integrado do processador. Uma placa dedicada de 8 GB ou mais muda completamente o desempenho. Confira a fonte e o espaço no gabinete." });
+                u.Add(new Sugestao { Filtro = "gpu:.*:(8|1[0-9]|2[0-9])$", Titulo = "Placa de vídeo dedicada", Custo = "Maior impacto em jogos", Texto = "O PC usa o vídeo integrado do processador. Uma placa dedicada de 8 GB ou mais muda completamente o desempenho. Confira a fonte e o espaço no gabinete." });
             else if (!Notebook && VramGB < 9)
-                u.Add(new Sugestao { Titulo = "Placa de vídeo com 12 GB ou mais", Custo = "Só depois do processador",
+                u.Add(new Sugestao { Filtro = "gpu:.*:(1[2-9]|2[0-9]|3[0-9])$", Titulo = "Placa de vídeo com 12 GB ou mais", Custo = "Só depois do processador",
                     Texto = "Os " + VramGB.ToString("0") + " GB da sua placa podem limitar texturas nos jogos de história mais pesados. Em " + AlturaTela + "p costuma dar para contornar baixando texturas ou usando DLSS/FSR. " + (P != null && P.FonteW > 0 ? "Sua fonte é de " + P.FonteW + " W: compare com o que o fabricante da placa nova pede." : "Confira a potência da fonte antes de trocar.") });
             if (coolerPadrao && !Notebook)
-                u.Add(new Sugestao { Titulo = "Cooler em torre", Custo = "Barato", Texto = "Deixa o PC mais frio e silencioso que o cooler padrão e prepara para um processador melhor." });
+                u.Add(new Sugestao { Filtro = "cooler:", Titulo = "Cooler em torre", Custo = "Barato", Texto = "Deixa o PC mais frio e silencioso que o cooler padrão e prepara para um processador melhor." });
             u.Add(new Sugestao { Titulo = "Memória RAM", Custo = RamGB >= 31 ? "Não gaste aqui" : "Vale considerar",
                 Texto = RamGB >= 31 ? "Você tem " + RamGB.ToString("0") + " GB, mais do que os jogos usam. Comprar mais não aumenta o FPS." : "Chegar a 32 GB em dois pentes iguais dá folga nos jogos novos." });
             if (Hz >= 144)

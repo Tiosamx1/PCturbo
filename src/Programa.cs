@@ -17,7 +17,7 @@ using Microsoft.Win32;
 #if NOVA
 [assembly: AssemblyVersion("9.1.0.0")]
 #else
-[assembly: AssemblyVersion("3.1.0.0")]
+[assembly: AssemblyVersion("3.2.0.0")]
 #endif
 
 namespace PCTurbo
@@ -29,6 +29,7 @@ namespace PCTurbo
         {
 #if TESTE
             if (args.Contains("--testecentral")) { TesteCentral.Rodar(Arg(args, "--testecentral"), Arg(args, "--pasta")); return 0; }
+            if (args.Contains("--testeorcamento")) { TesteOrcamento.Rodar(Arg(args, "--testeorcamento")); return 0; }
             if (args.Contains("--testeatualizar"))
             {
                 string res; try { var at = Atualizacao.Procurar(); res = at == null ? "nada novo" : "baixou " + Path.GetFileName(at.Baixar(p => { })); } catch (Exception e) { res = "recusou: " + e.Message; }

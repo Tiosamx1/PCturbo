@@ -33,7 +33,7 @@ namespace PCTurbo
         List<Ajuste> ajustes;
         Cena3D cena;
         Assistente assistente;
-        Central central;
+        Central central; Compra compra;
         internal Diagnostico Diag { get { return diag; } }
         readonly Medidor mCpu = new Medidor("Processador", 75, 88), mGpu = new Medidor("Placa de vídeo", 75, 84), mVram = new Medidor("Memória de vídeo", 85, 95), mRam = new Medidor("Memória RAM", 80, 92);
         readonly Grafico hist = new Grafico();
@@ -73,6 +73,7 @@ namespace PCTurbo
             }
             Mouse3D();
             central = new Central(this, A<WrapPanel>("OtNav"), A<Grid>("OtCorpo"), A<DockPanel>("OtWindows"));
+            compra = new Compra(this, A<StackPanel>("Orcamento"));
             W.Closed += (o, e) => fechando = true;
             W.Loaded += (o, e) => { CarregarAjustes(); CarregarInicio(); new Thread(Laco) { IsBackground = true }.Start(); CompositionTarget.Rendering += Quadro; Analisar(); new Thread(VigiarVersao) { IsBackground = true }.Start(); };
             Clique("Atualizar", Atualizar);
@@ -98,6 +99,12 @@ namespace PCTurbo
 #if TESTE
             if (Environment.GetEnvironmentVariable("PCTURBO_CLICAR") != null) Atualizar();
 #endif
+        }
+        // Mostra o preço de hoje nas sugestões gerais da aba Upgrades.
+        internal void PrecosHoje(List<Produto> ps)
+        {
+            foreach (var u in diag.Upgrades.Where(x => x.Filtro != null)) { if (u.CustoBase == null) u.CustoBase = u.Custo; string p = Orcamento.Desde(ps, u.Filtro); u.Custo = p == "" ? u.CustoBase : p; }
+            A<ItemsControl>("ListaUpgrades").ItemsSource = null; A<ItemsControl>("ListaUpgrades").ItemsSource = diag.Upgrades;
         }
         void Atualizar()
         {
@@ -338,10 +345,13 @@ namespace PCTurbo
 #if TESTE
             if (so == "2" && ce) { total = 5; central.Ir(0); preparar = () => { abas.SelectedIndex = 3; central.Cena(n); }; int pre = 0; Action pr2 = preparar; preparar = () => { if (pre++ > 0 || !central.Ocupado) pr2(); }; }
 #endif
+#if TESTE
+            string orc = Environment.GetEnvironmentVariable("PCTURBO_ORCAMENTO"); if (orc != null && !ass) { ce = true; total = 3; var ov = orc.Split(';'); preparar = () => { abas.SelectedIndex = 5; if (n < ov.Length) compra.Simular(ov[n].Split(':')[0], int.Parse(ov[n].Split(':')[1])); }; total = ov.Length; }
+#endif
             preparar();
             t.Tick += (o, e) =>
             {
-                if (ce && central.Ocupado) return;
+                if (ce && central.Ocupado || compra.Ocupado) return;
                 W.UpdateLayout(); for (int i = 0; i < 90; i++) cena.Atualizar(3 + i * .033, .033); Prender(); W.UpdateLayout();
                 var v = (FrameworkElement)W.Content; const double k = 1.25;
                 var b = new RenderTargetBitmap((int)(W.ActualWidth * k), (int)(W.ActualHeight * k), 96 * k, 96 * k, PixelFormats.Pbgra32);
