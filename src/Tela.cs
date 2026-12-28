@@ -33,7 +33,7 @@ namespace PCTurbo
         List<Ajuste> ajustes;
         Cena3D cena;
         Assistente assistente;
-        Central central; Compra compra;
+        Central central; Compra compra; Rede rede;
         internal Diagnostico Diag { get { return diag; } }
         readonly Medidor mCpu = new Medidor("Processador", 75, 88), mGpu = new Medidor("Placa de vídeo", 75, 84), mVram = new Medidor("Memória de vídeo", 85, 95), mRam = new Medidor("Memória RAM", 80, 92);
         readonly Grafico hist = new Grafico();
@@ -73,7 +73,7 @@ namespace PCTurbo
             }
             Mouse3D();
             central = new Central(this, A<WrapPanel>("OtNav"), A<Grid>("OtCorpo"), A<DockPanel>("OtWindows"));
-            compra = new Compra(this, A<StackPanel>("Orcamento"));
+            compra = new Compra(this, A<StackPanel>("Orcamento")); rede = new Rede(this, A<StackPanel>("Internet"));
             W.Closed += (o, e) => fechando = true;
             W.Loaded += (o, e) => { CarregarAjustes(); CarregarInicio(); new Thread(Laco) { IsBackground = true }.Start(); CompositionTarget.Rendering += Quadro; Analisar(); new Thread(VigiarVersao) { IsBackground = true }.Start(); };
             Clique("Atualizar", Atualizar);
@@ -348,10 +348,14 @@ namespace PCTurbo
 #if TESTE
             string orc = Environment.GetEnvironmentVariable("PCTURBO_ORCAMENTO"); if (orc != null && !ass) { ce = true; total = 3; var ov = orc.Split(';'); preparar = () => { abas.SelectedIndex = 5; if (n < ov.Length) compra.Simular(ov[n].Split(':')[0], int.Parse(ov[n].Split(':')[1])); }; total = ov.Length; }
 #endif
+#if TESTE
+            if (Environment.GetEnvironmentVariable("PCTURBO_REDE") != null && !ass) { ce = true; total = 2; preparar = () => { abas.SelectedIndex = 6; if (n == 0) rede.Testar(); else { rede.Cena((ScrollViewer)((FrameworkElement)A<StackPanel>("Internet").Parent).Parent); W.UpdateLayout(); t.Interval = TimeSpan.FromSeconds(12); } }; }
+            if (so == "3" && ce) { total = 2; preparar = () => { abas.SelectedIndex = 3; central.Ir(1); if (n == 1) central.Cena(4); }; }
+#endif
             preparar();
             t.Tick += (o, e) =>
             {
-                if (ce && central.Ocupado || compra.Ocupado) return;
+                if (ce && central.Ocupado || compra.Ocupado || rede.Ocupado) return;
                 W.UpdateLayout(); for (int i = 0; i < 90; i++) cena.Atualizar(3 + i * .033, .033); Prender(); W.UpdateLayout();
                 var v = (FrameworkElement)W.Content; const double k = 1.25;
                 var b = new RenderTargetBitmap((int)(W.ActualWidth * k), (int)(W.ActualHeight * k), 96 * k, 96 * k, PixelFormats.Pbgra32);

@@ -12,7 +12,7 @@ namespace PCTurbo
     // Cada item aponta para pastas fixas de cache ou temporários. Nenhum caminho vem do que a pessoa digita.
     class Faxina
     {
-        public string Titulo, Comando, Texto; public bool Marcado; public int Dias; public string[] Pastas, Programas = { };
+        public string Titulo, Comando, Texto; public bool Marcado; public int Dias; public bool Nave; public string[] Pastas = { }, Soltos = { }, Programas = { };
         public int N; public double MB; public bool Lido;
 
         static string Loc(string s) { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), s); }
@@ -23,32 +23,62 @@ namespace PCTurbo
         public static List<Faxina> Todas()
         {
             var nav = new List<Faxina>();
-            Navegador(nav, "Google Chrome", "chrome", Loc(@"Google\Chrome\User Data")); Navegador(nav, "Microsoft Edge", "msedge", Loc(@"Microsoft\Edge\User Data"));
-            Navegador(nav, "Brave", "brave", Loc(@"BraveSoftware\Brave-Browser\User Data")); Navegador(nav, "Opera GX", "opera", Loc(@"Opera Software\Opera GX Stable"));
+            Navegador(nav, "Google Chrome", "chrome", Loc(@"Google\Chrome\User Data"), Loc(@"Google\Chrome\User Data")); Navegador(nav, "Microsoft Edge", "msedge", Loc(@"Microsoft\Edge\User Data"), Loc(@"Microsoft\Edge\User Data"));
+            Navegador(nav, "Brave", "brave", Loc(@"BraveSoftware\Brave-Browser\User Data"), Loc(@"BraveSoftware\Brave-Browser\User Data")); Navegador(nav, "Opera GX", "opera", Loc(@"Opera Software\Opera GX Stable"), Roa(@"Opera Software\Opera GX Stable")); Navegador(nav, "Opera", "opera", Loc(@"Opera Software\Opera Stable"), Roa(@"Opera Software\Opera Stable"));
+            Firefox(nav, Loc(@"Mozilla\Firefox\Profiles"), Roa(@"Mozilla\Firefox\Profiles"));
             var l = new List<Faxina> {
                 new Faxina { Titulo = "Temporários dos programas", Comando = "%temp%", Marcado = true, Dias = 7, Texto = "Restos que os programas deixaram para trás. Só arquivos parados há mais de 7 dias.", Pastas = new[] { Loc("Temp") } },
                 new Faxina { Titulo = "Temporários do Windows", Comando = "temp", Marcado = true, Dias = 7, Texto = "Restos de instalações e do próprio Windows, parados há mais de 7 dias.", Pastas = new[] { Win("Temp") } },
                 new Faxina { Titulo = "Relatórios de erro antigos", Comando = "wer", Marcado = true, Dias = 30, Texto = "Registros de travamentos com mais de 30 dias. Os recentes ficam, porque ajudam a descobrir defeitos.", Pastas = new[] { Loc("CrashDumps"), Loc(@"Microsoft\Windows\WER\ReportArchive"), Loc(@"Microsoft\Windows\WER\ReportQueue"), Dat(@"Microsoft\Windows\WER\ReportArchive"), Dat(@"Microsoft\Windows\WER\ReportQueue"), Win("Minidump") } } };
-            l.AddRange(nav);
             l.Add(new Faxina { Titulo = "Cache do Discord", Comando = "discord", Marcado = true, Texto = "Imagens e vídeos que o Discord baixa de novo quando precisar. Não sai da conta.", Programas = new[] { "Discord" }, Pastas = new[] { Roa(@"discord\Cache"), Roa(@"discord\Code Cache"), Roa(@"discord\GPUCache") } });
             l.Add(new Faxina { Titulo = "Cache da loja Steam", Comando = "htmlcache", Marcado = true, Texto = "Páginas da loja guardadas. Não mexe nos jogos nem nos saves.", Programas = new[] { "steam", "steamwebhelper" }, Pastas = new[] { Loc(@"Steam\htmlcache\Default\Cache"), Loc(@"Steam\htmlcache\Default\Code Cache"), Loc(@"Steam\htmlcache\Cache"), Loc(@"Steam\htmlcache\Code Cache") } });
             l.Add(new Faxina { Titulo = "Downloads antigos do Windows Update", Comando = "softwaredistribution", Dias = 10, Texto = "Pacotes de atualização com mais de 10 dias. Se faltar algum, o Windows baixa de novo.", Pastas = new[] { Win(@"SoftwareDistribution\Download") } });
             l.Add(new Faxina { Titulo = "Cache de shaders", Comando = "dxcache", Texto = "Use só se um jogo estiver com defeito gráfico ou faltar espaço. Os jogos podem engasgar nas primeiras partidas até refazer.", Pastas = new[] { Loc("D3DSCache"), Loc(@"NVIDIA\DXCache"), Loc(@"NVIDIA\GLCache"), Loc(@"AMD\DxCache"), Loc(@"AMD\DxcCache") } });
             l.Add(new Faxina { Titulo = "Prefetch", Comando = "prefetch", Dias = 30, Texto = "O Windows usa para abrir programas mais rápido. Limpar libera pouco e não aumenta o FPS.", Pastas = new[] { Win("Prefetch") } });
             l.Add(new Faxina { Titulo = "Lista de arquivos recentes", Comando = "recent", Texto = "Apaga só os atalhos do histórico. Os arquivos continuam no lugar.", Pastas = new[] { Roa(@"Microsoft\Windows\Recent") } });
-            return l.Where(f => f.Pastas.Any(Directory.Exists)).ToList();
+            l.AddRange(nav); return l.Where(f => f.Nave || f.Pastas.Any(Directory.Exists)).ToList();
         }
-        static void Navegador(List<Faxina> l, string nome, string proc, string raiz)
+        // Senhas, favoritos e preenchimento automático ficam em outros arquivos, que nunca entram nestas listas.
+        internal static void Navegador(List<Faxina> l, string nome, string proc, string raizCache, string raiz)
         {
-            if (!Directory.Exists(raiz)) return;
+            Func<string, string[], string[]> pastas = (r, ns) => Perfis(r).SelectMany(d => ns.Select(n => Path.Combine(d, n))).Where(Directory.Exists).ToArray();
+            Func<string[], string[]> arqs = ns => Perfis(raiz).SelectMany(d => ns.SelectMany(n => new[] { "", "-journal", "-wal", "-shm" }.Select(x => Path.Combine(d, n + x)))).Where(File.Exists).ToArray();
+            Nav(l, "Cache do " + nome, "cache", proc, true, "Cópias de sites. Senhas, histórico, favoritos e logins ficam.", pastas(raizCache, new[] { "Cache", "Code Cache", "GPUCache" }), new string[0]);
+            Nav(l, "Histórico do " + nome, "histórico", proc, false, "Sites visitados, lista de downloads e endereços sugeridos neste PC. Favoritos, senhas e os arquivos baixados ficam. Com a sincronização ligada, apague também na sua conta.", new string[0], arqs(new[] { "History", "Visited Links", "Top Sites", "Shortcuts", "Network Action Predictor" }));
+            Nav(l, "Cookies do " + nome, "cookies", proc, false, "Você sai da conta em todos os sites e precisa entrar de novo. As senhas salvas ficam.", new string[0], arqs(new[] { @"Network\Cookies", "Cookies" }));
+            Nav(l, "Abas salvas do " + nome, "sessão", proc, false, "O navegador esquece as abas da última vez e não consegue reabri-las.", pastas(raiz, new[] { "Sessions", "Sessions_Encrypted" }), new string[0]);
+        }
+        internal static void Firefox(List<Faxina> l, string raizCache, string raiz)
+        {
+            Func<string, string[]> ps = r => { try { return Directory.Exists(r) ? Directory.GetDirectories(r) : new string[0]; } catch (IOException) { return new string[0]; } catch (UnauthorizedAccessException) { return new string[0]; } };
+            Nav(l, "Cache do Firefox", "cache", "firefox", true, "Cópias de sites. Senhas, histórico, favoritos e logins ficam.", ps(raizCache).Select(d => Path.Combine(d, "cache2")).Where(Directory.Exists).ToArray(), new string[0]);
+            Nav(l, "Cookies do Firefox", "cookies", "firefox", false, "Você sai da conta em todos os sites e precisa entrar de novo. O histórico fica, porque o Firefox guarda os favoritos no mesmo arquivo.", new string[0], ps(raiz).SelectMany(d => new[] { "", "-wal", "-shm" }.Select(x => Path.Combine(d, "cookies.sqlite" + x))).Where(File.Exists).ToArray());
+        }
+        static void Nav(List<Faxina> l, string tit, string cmd, string proc, bool marca, string txt, string[] pastas, string[] soltos) { if (pastas.Length + soltos.Length > 0) l.Add(new Faxina { Titulo = tit, Comando = cmd, Marcado = marca, Texto = txt, Nave = true, Programas = new[] { proc }, Pastas = pastas, Soltos = soltos }); }
+        static List<string> Perfis(string raiz)
+        {
             var p = new List<string>();
-            try
+            try { if (Directory.Exists(raiz)) { p.Add(raiz); p.AddRange(Directory.GetDirectories(raiz).Where(x => Path.GetFileName(x) == "Default" || Path.GetFileName(x).StartsWith("Profile "))); } } catch (IOException) { } catch (UnauthorizedAccessException) { }
+            return p;
+        }
+        // Pede para as janelas fecharem, como no X. Só encerra o que sobrou em segundo plano, sem janela nenhuma. Se uma janela ficar (ex.: download em andamento), não força.
+        public static bool Fechar(string proc)
+        {
+            var pedidas = new HashSet<IntPtr>(); int eu; using (var p = Process.GetCurrentProcess()) eu = p.SessionId; int semJanela = 0;
+            for (int i = 0; i < 40; i++)
             {
-                foreach (var d in new[] { raiz }.Concat(Directory.GetDirectories(raiz).Where(x => Path.GetFileName(x) == "Default" || Path.GetFileName(x).StartsWith("Profile "))))
-                    foreach (var c in new[] { "Cache", "Code Cache", "GPUCache" }) if (Directory.Exists(Path.Combine(d, c))) p.Add(Path.Combine(d, c));
+                var ps = Process.GetProcessesByName(proc).Where(p => p.SessionId == eu).ToList();
+                try
+                {
+                    if (ps.Count == 0) return true; var js = ps.Where(p => { try { return p.MainWindowHandle != IntPtr.Zero; } catch (InvalidOperationException) { return false; } }).ToList(); semJanela = js.Count == 0 ? semJanela + 1 : 0;
+                    foreach (var p in js) if (pedidas.Add(p.MainWindowHandle)) p.CloseMainWindow();
+                    if (semJanela >= 8) foreach (var p in ps) try { p.Kill(); } catch (InvalidOperationException) { } catch (System.ComponentModel.Win32Exception) { }
+                }
+                catch (InvalidOperationException) { }
+                finally { foreach (var p in ps) p.Dispose(); }
+                System.Threading.Thread.Sleep(250);
             }
-            catch (IOException) { } catch (UnauthorizedAccessException) { }
-            if (p.Count > 0) l.Add(new Faxina { Titulo = "Cache do " + nome, Comando = "cache", Marcado = true, Texto = "Cópias de sites. Senhas, histórico, favoritos e logins ficam.", Programas = new[] { proc }, Pastas = p.ToArray() });
+            return false;
         }
         public string Aberto() { return Programas.FirstOrDefault(n => { var q = Process.GetProcessesByName(n); foreach (var x in q) x.Dispose(); return q.Length > 0; }); }
 
@@ -67,17 +97,18 @@ namespace PCTurbo
                 else if (i.LastWriteTime < limite && i.CreationTime < limite && i.Name != "desktop.ini") yield return (FileInfo)i;
             }
         }
+        IEnumerable<FileInfo> Alcance() { return Pastas.SelectMany(p => Arquivos(new DirectoryInfo(p), Limite)).Concat(Soltos.Select(s => new FileInfo(s)).Where(f => f.Exists && (f.Attributes & FileAttributes.ReparsePoint) == 0)); }
         DateTime Limite { get { return Dias == 0 ? DateTime.MaxValue : DateTime.Now.AddDays(-Dias); } }
         public void Medir()
         {
             N = 0; MB = 0;
-            foreach (var p in Pastas) foreach (var f in Arquivos(new DirectoryInfo(p), Limite)) try { MB += f.Length / 1048576.0; N++; } catch (IOException) { }
+            foreach (var f in Alcance()) try { MB += f.Length / 1048576.0; N++; } catch (IOException) { }
             Lido = true;
         }
         public void Limpar(ref int n, ref double mb)
         {
             if (Aberto() != null) return;
-            foreach (var p in Pastas) foreach (var f in Arquivos(new DirectoryInfo(p), Limite).ToList())
+            foreach (var f in Alcance().ToList())
                 try { double t = f.Length / 1048576.0; f.Delete(); n++; mb += t; } catch (IOException) { } catch (UnauthorizedAccessException) { }
         }
     }

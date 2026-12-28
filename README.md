@@ -7,6 +7,8 @@ Programa para Windows 10 e 11 que analisa o PC, mostra as peças em 3D, limpa o 
 - Painel com uso e temperaturas em tempo real
 - Otimização por jogo, com opção atual e ideal
 - Limpeza, Lixeira, programas e arquivos parados, sempre com confirmação antes de apagar
+- Teste de internet: ping, variação, perda, download e upload, com explicação do resultado
+- Limpeza de cache, histórico, cookies e abas salvas dos navegadores, sem tocar nas senhas
 - Sugestão de upgrades pelo seu orçamento, com preços do dia em várias lojas
 - Ajustes do Windows que podem ser desfeitos
 - Aviso dentro do app quando sai uma versão nova

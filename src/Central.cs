@@ -154,19 +154,25 @@ namespace PCTurbo
             Topo("Marque o que quer limpar. Nada é apagado sem você confirmar, e seus documentos, fotos, saves e senhas não entram aqui.");
             var total = Tx("", Tinta.Texto, 14, true); total.VerticalAlignment = VerticalAlignment.Center; Action soma = () => total.Text = "Selecionado: " + Tam(faxinas.Where(f => f.Marcado).Sum(f => f.MB)); soma();
             Base(Bt("Limpar marcados", Limpar, true), Bt("Calcular de novo", () => { faxinas = null; Mostrar(1); }), total); var s = Rolagem();
-            foreach (var f in faxinas)
+            bool sep = false; foreach (var f in faxinas)
             {
+                if (f.Nave && !sep) { sep = true; var h = Tx("Navegadores", null, 16, true); h.Margin = new Thickness(0, 12, 0, 8); s.Children.Add(h); }
                 var q = f; if (f.N == 0) f.Marcado = false; string ab = f.Aberto(); var c = Chave_(f.Marcado, f.Titulo, v => { q.Marcado = v; soma(); }); c.IsEnabled = f.N > 0;
                 var d = new StackPanel { Margin = new Thickness(14, 0, 0, 0), Width = 110 }; var a = Tx(Tam(f.MB), f.MB > 500 ? Tinta.Ambar : Tinta.Texto, 15, true); a.TextAlignment = TextAlignment.Right; d.Children.Add(a); var b = Tx(f.Comando, Tinta.Suave, 12); b.TextAlignment = TextAlignment.Right; b.TextWrapping = TextWrapping.NoWrap; b.TextTrimming = TextTrimming.CharacterEllipsis; d.Children.Add(b);
-                s.Children.Add(Linha(c, f.Titulo, f.Texto + (ab != null && f.N > 0 ? " Feche o programa antes de limpar." : ""), d));
+                s.Children.Add(Linha(c, f.Titulo, f.Texto + (ab != null && f.N > 0 && !f.Nave ? " Feche o programa antes de limpar." : ""), d));
             }
         }
-        void Limpar()
+        void Limpar() { Limpar(true); }
+        void Limpar(bool perguntar)
         {
             var l = faxinas.Where(f => f.Marcado && f.N > 0).ToList(); if (l.Count == 0) { t.Rodape("Marque ao menos um item."); return; }
-            var ab = l.Where(f => f.Aberto() != null).ToList(); l = l.Except(ab).ToList();
-            if (l.Count == 0) { t.Rodape("Feche antes: " + string.Join(", ", ab.Select(f => f.Titulo.Replace("Cache do ", "").Replace("Cache da loja ", ""))) + "."); return; }
-            if (!Confirmar.Perguntar(w, "Confirmar limpeza", "Serão apagados " + l.Sum(f => f.N).ToString("N0") + " arquivos, liberando até " + Tam(l.Sum(f => f.MB)) + "." + (ab.Count > 0 ? " Ficam de fora, porque o programa está aberto: " + string.Join(", ", ab.Select(f => f.Titulo)) + "." : ""), l.Select(f => f.Titulo + "  ·  " + Tam(f.MB)), "Apagar", "Entendi que estes arquivos não vão para a Lixeira.")) { t.Rodape("Limpeza cancelada."); return; }
+            var ab = l.Where(f => f.Aberto() != null).ToList();
+            var nv = ab.Where(f => f.Nave).ToList(); var nomes = nv.Select(f => f.Titulo.Substring(f.Titulo.IndexOf(" do ") + 4)).Distinct().ToList();
+            if (nv.Count > 0 && perguntar && Confirmar.Perguntar(w, "Fechar o navegador", "Para limpar, o PC Turbo precisa fechar o navegador. Termine antes o que estiver digitando ou baixando nele.", nomes, "Fechar e continuar", null))
+            { var ps = nv.SelectMany(f => f.Programas).Distinct().ToList(); Espera("Fechando o navegador..."); Fundo(() => { foreach (var p in ps) Faxina.Fechar(p); return true; }, r => { if (atual == 1) Mostrar(1); Limpar(false); }); return; }
+            l = l.Except(ab).ToList();
+            if (l.Count == 0) { t.Rodape("Feche antes: " + string.Join(", ", ab.Select(f => f.Titulo.Replace("Cache do ", "").Replace("Cache da loja ", "")).Distinct()) + "."); return; }
+            if (!Confirmar.Perguntar(w, "Confirmar limpeza", "Serão apagados " + l.Sum(f => f.N).ToString("N0") + " arquivos, liberando até " + Tam(l.Sum(f => f.MB)) + "." + (ab.Count > 0 ? " Ficam de fora, porque o programa está aberto: " + string.Join(", ", ab.Select(f => f.Titulo)) + "." : "") + (l.Any(f => f.Comando == "cookies") ? " Sem os cookies, você sai da conta em todos os sites." : ""), l.Select(f => f.Titulo + "  ·  " + Tam(f.MB)), "Apagar", "Entendi que estes arquivos não vão para a Lixeira.")) { t.Rodape("Limpeza cancelada."); return; }
             Espera("Limpando..."); Fundo(() => { int n = 0; double mb = 0; foreach (var f in l) f.Limpar(ref n, ref mb); return Tuple.Create(n, mb); }, r => { t.Rodape(r.Item1.ToString("N0") + " arquivos apagados, " + Tam(r.Item2) + " liberados. O que estava em uso ficou."); faxinas = null; if (atual == 1) Mostrar(1); });
         }
 

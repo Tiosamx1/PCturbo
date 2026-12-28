@@ -121,6 +121,11 @@
           <StackPanel><DockPanel><TextBlock DockPanel.Dock="Right" Text="{Binding Custo}" Foreground="#FFB547" Margin="16,0,0,0"/><TextBlock Text="{Binding Titulo}" FontWeight="SemiBold" TextWrapping="Wrap"/></DockPanel>
           <TextBlock Text="{Binding Texto}" Style="{StaticResource Sub}" Margin="0,4,0,0"/></StackPanel></DockPanel></Border></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
       </StackPanel></ScrollViewer></TabItem>
+      <TabItem Header="Internet" Tag="&#xE774;"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="0,0,8,0">
+        <TextBlock Style="{StaticResource Pag}" Margin="0,0,0,4" Text="Internet"/>
+        <TextBlock Style="{StaticResource Sub}" Margin="0,0,0,14" Text="Veja se a conexão está boa para jogar e, se não estiver, onde está o problema."/>
+        <StackPanel x:Name="Internet"/>
+      </StackPanel></ScrollViewer></TabItem>
     </TabControl>
     <Grid x:Name="Assistente" Grid.Row="2" Grid.ColumnSpan="2" Background="#080B10" Visibility="Collapsed"/>
     <Border x:Name="Palco" Grid.Row="2" Grid.Column="2" Margin="0,0,16,0" BorderBrush="#17212B" BorderThickness="1" CornerRadius="4" ClipToBounds="True" Cursor="SizeAll">
