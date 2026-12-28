@@ -76,15 +76,35 @@ namespace PCTurbo
             }
             return l;
         }
+        // Busca com fotos, para vestir o PC em 3D. Traz também o que está sem estoque.
+        public static List<Achado> Vitrine(string termo)
+        {
+            // Para termos comuns a loja manda para a página da categoria. Segue uma vez, só dentro da própria loja.
+            return Pagina(sites["KaBuM!"] + "/busca/" + Uri.EscapeDataString(termo), true);
+        }
+        static List<Achado> Pagina(string url, bool segue)
+        {
+            ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072; var q = (HttpWebRequest)WebRequest.Create(url); q.AllowAutoRedirect = false; q.UserAgent = "PCTurbo"; q.Timeout = 15000; q.ReadWriteTimeout = 15000; q.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
+            string h = "", ir = null; Action<HttpWebResponse> ler = r => { int c = (int)r.StatusCode; if (c >= 300 && c < 400) ir = r.Headers["Location"]; else using (var s = new StreamReader(r.GetResponseStream())) h = s.ReadToEnd(); };
+            try { using (var r = (HttpWebResponse)q.GetResponse()) ler(r); } catch (WebException e) { var r = e.Response as HttpWebResponse; if (r == null || (int)r.StatusCode < 300 || (int)r.StatusCode >= 400) throw; using (r) ler(r); }
+            if (ir != null) { var u = new Uri(new Uri(url), ir); return segue && u.Scheme == "https" && u.Host == "www.kabum.com.br" ? Pagina(u.AbsoluteUri, false) : new List<Achado>(); }
+            var l = new List<Achado>(); if (h.Contains("__NEXT_DATA__") && !h.Contains("catalogServer")) return l; // busca sem resultado
+            foreach (var p in ItensKabum(h)) { var g = Campo(p, "photos"); var f = (Campo(g, "gg") ?? Campo(g, "g") ?? Campo(p, "images")) as object[]; if (f != null && f.Length > 0) l.Add(new Achado { Nome = Regex.Replace(WebUtility.HtmlDecode(Convert.ToString(Campo(p, "name"))), @"\s+", " ").Trim(), Fotos = f.Select(Convert.ToString).ToList() }); }
+            return l;
+        }
         static Exception Mudou() { return new InvalidDataException("a página da loja mudou"); }
         static double Real(string s) { return double.Parse(s.Replace(".", "").Replace(',', '.'), System.Globalization.CultureInfo.InvariantCulture); }
         static JavaScriptSerializer Js() { return new JavaScriptSerializer { MaxJsonLength = 50000000 }; }
         static object Campo(object d, string k) { var m = d as Dictionary<string, object>; object x; return m != null && m.TryGetValue(k, out x) ? x : null; }
-        static void Kabum(string html, Action<string, double, string, string> novo)
+        static object[] ItensKabum(string html)
         {
             int a = html.IndexOf("__NEXT_DATA__"); if (a < 0) throw Mudou(); a = html.IndexOf('>', a) + 1; int b = html.IndexOf("</script>", a); object d = Js().DeserializeObject(html.Substring(a, b - a));
             foreach (var k in new[] { "props", "pageProps", "data", "catalogServer", "data" }) { if (d is string) d = Js().DeserializeObject((string)d); d = Campo(d, k); if (d == null) throw Mudou(); }
-            foreach (var p in (object[])d)
+            return (object[])d;
+        }
+        static void Kabum(string html, Action<string, double, string, string> novo)
+        {
+            foreach (var p in ItensKabum(html))
             {
                 if (!Equals(Campo(p, "available"), true)) continue; double pr = Convert.ToDouble(Campo(p, "priceWithDiscount") ?? 0); if (pr <= 0) pr = Convert.ToDouble(Campo(p, "price") ?? 0);
                 string cod = Convert.ToString(Campo(p, "code")); if (Regex.IsMatch(cod, @"^\d+$")) novo(Convert.ToString(Campo(p, "name")), pr, "/produto/" + cod, Convert.ToString(Campo(p, "sellerName")).Trim());

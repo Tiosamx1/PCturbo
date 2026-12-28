@@ -42,6 +42,21 @@ namespace PCTurbo
         void v2(string k, string v) { d[k] = (v ?? "").Replace("\r", " ").Replace("\n", " ").Trim(); }
         public int Num(string k, int max) { int n; return int.TryParse(this[k], out n) ? Math.Max(0, Math.Min(max, n)) : 0; }
 
+        // Fotos que vestem o PC em 3D. A foto deixa de valer quando a peça lida pelo Windows muda.
+        public Dictionary<string, string> Atual = new Dictionary<string, string>();
+        public string PastaFotos { get { return Path.Combine(Path.GetDirectoryName(Path.GetFullPath(arquivo)), Path.GetFileNameWithoutExtension(arquivo) + "-pecas"); } }
+        public string Foto(string face)
+        {
+            string a = this["foto." + face], para = this["foto." + face + ".para"], agora; if (a == "" || a != Path.GetFileName(a)) return null;
+            if (para != "" && Atual.TryGetValue(face, out agora) && agora.Trim() != para) return null; a = Path.Combine(PastaFotos, a); return File.Exists(a) ? a : null;
+        }
+        // Apaga só fotos que o próprio app gravou e que nenhuma peça usa mais.
+        public void LimparFotos()
+        {
+            try { if (!Directory.Exists(PastaFotos)) return; var uso = new HashSet<string>(d.Where(x => x.Key.StartsWith("foto.")).Select(x => x.Value)); foreach (var f in Directory.GetFiles(PastaFotos, "*.png")) if (System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(f), @"^[a-z0-9]+\.[a-z]+-[0-9a-f]{8}\.png$") && !uso.Contains(Path.GetFileName(f))) File.Delete(f); }
+            catch (IOException) { } catch (UnauthorizedAccessException) { }
+        }
+
         public bool Completo { get { return this["completo"] == "1"; } set { this["completo"] = value ? "1" : "0"; } }
         public int FansFrente { get { return Num("fans.frente", 3); } }
         public int FansTopo { get { return Num("fans.topo", 3); } }

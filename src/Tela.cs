@@ -26,7 +26,7 @@ namespace PCTurbo
         readonly UsoCpu uso = new UsoCpu();
         readonly Perfil perfil;
         SensorAsus sensor;
-        volatile bool fechando;
+        volatile bool fechando; bool capturou;
         double? ultimaTemp;
         volatile Diagnostico diag;
         Medicao med;
@@ -56,7 +56,7 @@ namespace PCTurbo
             Clique("Fechar", W.Close); Clique("Minimizar", () => W.WindowState = WindowState.Minimized);
             Clique("Maximizar", () => W.WindowState = W.WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized);
             W.StateChanged += (o, e) => A<Grid>("Raiz").Margin = new Thickness(W.WindowState == WindowState.Maximized ? 7 : 0); // sem isso as bordas saem da tela
-            Clique("Editar", AbrirAssistente); Clique("AvisoRevisar", () => { FecharAviso(); AbrirAssistente(); }); Clique("AvisoOk", FecharAviso);
+            Clique("PecasReais", () => { AbrirAssistente(); if (assistente != null) assistente.Ir(4); }); Clique("Editar", AbrirAssistente); Clique("AvisoRevisar", () => { FecharAviso(); AbrirAssistente(); }); Clique("AvisoOk", FecharAviso);
             Clique("Separar", () => { if (cena == null) return; cena.Aberto = !cena.Aberto; A<Button>("Separar").Content = cena.Aberto ? "Montar peças" : "Separar peças"; });
             Clique("Centralizar", () => { if (cena != null) { cena.Reiniciar(); Partes(); } });
             Clique("Ampliar", () => A<TabControl>("Abas").SelectedIndex = A<TabControl>("Abas").SelectedIndex == 1 ? 0 : 1);
@@ -75,7 +75,7 @@ namespace PCTurbo
             central = new Central(this, A<WrapPanel>("OtNav"), A<Grid>("OtCorpo"), A<DockPanel>("OtWindows"));
             compra = new Compra(this, A<StackPanel>("Orcamento")); rede = new Rede(this, A<StackPanel>("Internet"));
             W.Closed += (o, e) => fechando = true;
-            W.Loaded += (o, e) => { CarregarAjustes(); CarregarInicio(); new Thread(Laco) { IsBackground = true }.Start(); CompositionTarget.Rendering += Quadro; Analisar(); new Thread(VigiarVersao) { IsBackground = true }.Start(); };
+            W.Loaded += (o, e) => { CarregarAjustes(); CarregarInicio(); new Thread(Laco) { IsBackground = true }.Start(); A<Canvas>("Etiquetas").Children.Add(pulso); CompositionTarget.Rendering += Quadro; Analisar(); new Thread(VigiarVersao) { IsBackground = true }.Start(); };
             Clique("Atualizar", Atualizar);
         }
 
@@ -141,9 +141,10 @@ namespace PCTurbo
         {
             if (diag == null) return;
             string sel = cena == null ? null : cena.Selecionada; bool ab = cena != null && cena.Aberto;
+            foreach (var x in Reais.Lista(diag)) if (x.Para != null) foreach (var f in x.Faces) perfil.Atual[f.Id] = x.Para(perfil, diag);
             cena = new Cena3D(A<Viewport3D>("Vista"), diag, perfil) { Aberto = ab, Parado = !SystemParameters.ClientAreaAnimation };
             cena.Temperatura(ultimaTemp); cena.Selecionar(sel);
-            A<TextBlock>("PalcoTexto").Visibility = Visibility.Collapsed; A<Button>("Separar").Visibility = diag.Notebook ? Visibility.Collapsed : Visibility.Visible;
+            A<TextBlock>("PalcoTexto").Visibility = Visibility.Collapsed; A<Button>("PecasReais").Visibility = A<Button>("Separar").Visibility = diag.Notebook ? Visibility.Collapsed : Visibility.Visible;
             Partes(); Arrumar();
         }
         void Partes()
@@ -173,12 +174,26 @@ namespace PCTurbo
             A<Button>("Ampliar").Content = grande ? "Reduzir" : "Ampliar"; A<Button>("Ampliar").Visibility = assistente == null ? Visibility.Visible : Visibility.Collapsed;
             if (!grande && cena != null && cena.Selecionada != null) { cena.Selecionar(null); Partes(); }
         }
+#if TESTE
+        readonly List<double> fps = new List<double>(), custo = new List<double>(); double fpsIni; TimeSpan fpsCpu; int fpsN;
+#endif
+        readonly Line pulso = new Line { Stroke = Tinta.P("#01000000"), StrokeThickness = 1, X2 = .2 };
         void Quadro(object o, EventArgs e)
         {
-            // Limita a cerca de 30 quadros e para quando a janela não está em uso, para não gastar a placa de vídeo durante o jogo.
+            // Vai no ritmo do monitor, até cerca de 120 quadros com todas as peças. Fora da tomada fica em 30 quadros, e para quando a janela não está em uso, para não gastar a placa de vídeo durante o jogo.
             double t = relogio.Elapsed.TotalSeconds, dt = t - ultimoQuadro;
-            if (cena == null || dt < .03 || capturar != null || W.WindowState == WindowState.Minimized || !W.IsActive) return;
+            if (cena == null || dt < (SystemParameters.PowerLineStatus == PowerLineStatus.Offline ? .03 : .001) || capturar != null || W.WindowState == WindowState.Minimized || !W.IsActive && Environment.GetEnvironmentVariable("PCTURBO_FPS") == null) return;
             ultimoQuadro = t; cena.Atualizar(t, Math.Min(dt, .1)); Prender();
+            pulso.X2 = pulso.X2 > .5 ? .2 : .8; // risco invisível que muda sempre: mantém o WPF no ritmo do monitor; só com o 3D mudando ele cai para o relógio do Windows, uns 70 quadros
+#if TESTE
+            string ex_ = Environment.GetEnvironmentVariable("PCTURBO_EXP") ?? ""; if (ex_.Contains("R")) cena.Arrastar(2, 0); if (ex_.Contains("S") && cena.Selecionada == null) cena.Selecionar("gpu");
+            string qf = Environment.GetEnvironmentVariable("PCTURBO_FPS");
+            if (qf != null && diag != null)
+            {
+                if (fps.Count == 0) { fpsCpu = Process.GetCurrentProcess().TotalProcessorTime; fpsIni = t; } if (t - fpsIni > 3 && fps.Count < 100000) { if (fpsN == 0) fpsCpu = Process.GetCurrentProcess().TotalProcessorTime; fpsN++; } fps.Add(dt * 1000); custo.Add((relogio.Elapsed.TotalSeconds - t) * 1000);
+                if (t - fpsIni > 6) { var l = fps.Skip(fps.Count - fpsN).OrderBy(x => x).ToList(); var u = custo.Skip(custo.Count - fpsN).OrderBy(x => x).ToList(); File.WriteAllText(qf, string.Format("quadros/s {0:0} | mediana {1:0.00} ms | 99% ate {2:0.00} ms | pior {3:0.0} ms | custo mediano {4:0.00} ms | CPU {5:0.0} nucleos", fpsN / 3.0, l[l.Count / 2], l[l.Count * 99 / 100], l.Last(), u[u.Count / 2], (Process.GetCurrentProcess().TotalProcessorTime - fpsCpu).TotalSeconds / 3)); W.Close(); }
+            }
+#endif
         }
         void Prender()
         {
@@ -199,6 +214,7 @@ namespace PCTurbo
         void AbrirAssistente()
         {
             if (diag == null) { Rodape("Espere a leitura do computador terminar."); return; }
+            foreach (var x in Reais.Lista(diag)) if (x.Para != null) foreach (var f in x.Faces) perfil.Atual[f.Id] = x.Para(perfil, diag);
             A<ColumnDefinition>("ColPc").Width = new GridLength(560);
             assistente = new Assistente(W, A<Grid>("Assistente"), perfil, diag, () => { remontar.Stop(); remontar.Start(); }, () =>
             {
@@ -287,7 +303,7 @@ namespace PCTurbo
                 if (perfil.Completo) VerMudancas();
                 MontarCena();
                 if (!perfil.Completo && assistente == null) AbrirAssistente();
-                if (capturar != null) Capturar();
+                if (capturar != null && !capturou) { capturou = true; Capturar(); }
             });
         }
 
@@ -352,10 +368,24 @@ namespace PCTurbo
             if (Environment.GetEnvironmentVariable("PCTURBO_REDE") != null && !ass) { ce = true; total = 2; preparar = () => { abas.SelectedIndex = 6; if (n == 0) rede.Testar(); else { rede.Cena((ScrollViewer)((FrameworkElement)A<StackPanel>("Internet").Parent).Parent); W.UpdateLayout(); t.Interval = TimeSpan.FromSeconds(12); } }; }
             if (so == "3" && ce) { total = 2; preparar = () => { abas.SelectedIndex = 3; central.Ir(1); if (n == 1) central.Cena(4); }; }
 #endif
+#if TESTE
+            string rea = Environment.GetEnvironmentVariable("PCTURBO_REAIS"); int pq = 0;
+            if (rea != null && !ass)
+            {
+                ce = true; var cenas = rea.Split(';'); total = cenas.Length;
+                preparar = () =>
+                {
+                    var x = cenas[n].Split(':'); if (pq != n + 1) pq = n + 1; else return;
+                    if (x[0] == "tudo") { AbrirAssistente(); assistente.Ir(4); assistente.Real.Tudo(); }
+                    else if (x[0] == "ver") assistente.Real.Ver(x[1]); else if (x[0] == "ajuste") assistente.Real.VerAjuste(x[1]);
+                    else { if (assistente != null) assistente.Concluir(); remontar.Stop(); abas.SelectedIndex = 1; Arrumar(); MontarCena(); cena.Reiniciar(); if (x[0] == "peca") cena.Selecionar(x[1]); else if (x[0] == "aberto") cena.Aberto = true; else if (x[0] == "giro") { cena.Arrastar((-24 - double.Parse(x[1])) / .35, x.Length > 2 ? (double.Parse(x[2]) - 9) / .3 : 0); } }
+                };
+            }
+#endif
             preparar();
             t.Tick += (o, e) =>
             {
-                if (ce && central.Ocupado || compra.Ocupado || rede.Ocupado) return;
+                if (ce && central.Ocupado || compra.Ocupado || rede.Ocupado || assistente != null && assistente.Real != null && assistente.Real.Ocupado) return; if (remontar.IsEnabled) return;
                 W.UpdateLayout(); for (int i = 0; i < 90; i++) cena.Atualizar(3 + i * .033, .033); Prender(); W.UpdateLayout();
                 var v = (FrameworkElement)W.Content; const double k = 1.25;
                 var b = new RenderTargetBitmap((int)(W.ActualWidth * k), (int)(W.ActualHeight * k), 96 * k, 96 * k, PixelFormats.Pbgra32);

@@ -17,9 +17,9 @@ namespace PCTurbo
         readonly Button voltar, seguir, cancelar;
         readonly ScrollViewer rolagem;
         bool fotoAberta; string respostaFoto = "", avisoFoto = "";
-        int n;
+        int n; EscolhaReal real; public EscolhaReal Real { get { return real; } }
         static readonly string[] Cores = { "#22D3EE", "#3B6BFF", "#8B5CF6", "#FF3DA5", "#FF3B3B", "#FF8A1F", "#2EE66B", "#F2F6FF" };
-        public int Passos { get { return d.Notebook ? 2 : 4; } }
+        public int Passos { get { return d.Notebook ? 2 : 5; } }
 
         public Assistente(Window win, Grid h, Perfil perfil, Diagnostico diag, Action aoMudar, Action aoTerminar, Action aoCancelar)
         {
@@ -38,15 +38,15 @@ namespace PCTurbo
             rolagem = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = corpo }; dock.Children.Add(rolagem);
             host.Children.Clear(); host.Children.Add(dock); host.Visibility = Visibility.Visible; Ir(0);
         }
-        void Sair() { host.Visibility = Visibility.Collapsed; host.Children.Clear(); }
-        public void Concluir() { p.Completo = true; Sair(); fim(); }
+        void Sair() { if (real != null) real.Fechar(); host.Visibility = Visibility.Collapsed; host.Children.Clear(); }
+        public void Concluir() { p.Completo = true; Sair(); p.LimparFotos(); fim(); }
         void Padrao(string k, string v) { if (p[k] == "") p[k] = v; }
 
         public void Ir(int i)
         {
-            n = Math.Max(0, Math.Min(Passos - 1, i)); corpo.Children.Clear(); rolagem.ScrollToTop();
+            n = Math.Max(0, Math.Min(Passos - 1, i)); if (real != null) { real.Fechar(); real = null; } corpo.Children.Clear(); rolagem.ScrollToTop();
             passo.Text = "Passo " + (n + 1) + " de " + Passos; voltar.Visibility = n == 0 ? Visibility.Collapsed : Visibility.Visible; seguir.Content = n + 1 < Passos ? "Continuar" : "Entrar no PC Turbo";
-            if (n == 0) Lido(); else if (d.Notebook) Aparencia(); else if (n == 1) Refrigeracao(); else if (n == 2) Energia(); else Aparencia();
+            if (n == 0) Lido(); else if (d.Notebook) Aparencia(); else if (n == 1) Refrigeracao(); else if (n == 2) Energia(); else if (n == 3) Aparencia(); else { titulo.Text = "Deixe igual ao seu PC"; var em = new StackPanel(); corpo.Children.Add(em); real = new EscolhaReal(w, p, d, em, mudou); real.Desenhar(); }
             mudou();
         }
 

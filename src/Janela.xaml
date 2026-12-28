@@ -86,7 +86,7 @@
       </StackPanel></ScrollViewer></TabItem>
       <TabItem x:Name="AbaPc" Header="Meu PC" Tag="&#xE977;"><DockPanel Width="320" HorizontalAlignment="Left">
         <TextBlock DockPanel.Dock="Top" Style="{StaticResource Pag}" Text="Meu PC"/>
-        <Button x:Name="Editar" DockPanel.Dock="Bottom" Content="Editar setup" HorizontalAlignment="Left" Margin="0,12,0,0"/>
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,12,0,0"><Button x:Name="PecasReais" Content="Usar peças reais" Style="{StaticResource Principal}"/><Button x:Name="Editar" Content="Editar setup"/></StackPanel>
         <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="ListaPartes" Margin="0,0,4,0"/></ScrollViewer></DockPanel></TabItem>
       <TabItem Header="Diagnóstico" Tag="&#xE9F9;"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="0,0,8,0">
         <TextBlock Style="{StaticResource Pag}" Text="Diagnóstico"/>
