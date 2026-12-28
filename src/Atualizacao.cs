@@ -40,8 +40,16 @@ namespace PCTurbo
         // Devolve null quando não há nada mais novo.
         public static Atualizacao Procurar()
         {
-            string t; using (var r = Pedir(Api).GetResponse()) using (var s = new StreamReader(r.GetResponseStream())) t = s.ReadToEnd();
+            // O arquivo versao.json acompanha cada versão e não tem limite de consultas. A API do GitHub aceita só 60 por hora por internet, então fica de reserva.
+#if TESTE
+            if (Environment.GetEnvironmentVariable("PCTURBO_API") != null) return Ler(Texto(Api));
+#endif
+            string t; try { t = Texto("https://github.com/" + Repositorio + "/releases/latest/download/versao.json"); } catch (WebException) { t = Texto(Api); }
             return Ler(t);
+        }
+        static string Texto(string u)
+        {
+            using (var r = Pedir(u).GetResponse()) using (var s = new StreamReader(r.GetResponseStream())) return s.ReadToEnd();
         }
         public static Atualizacao Ler(string json)
         {

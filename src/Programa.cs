@@ -17,7 +17,7 @@ using Microsoft.Win32;
 #if NOVA
 [assembly: AssemblyVersion("9.1.0.0")]
 #else
-[assembly: AssemblyVersion("3.5.0.0")]
+[assembly: AssemblyVersion("3.5.1.0")]
 #endif
 
 namespace PCTurbo

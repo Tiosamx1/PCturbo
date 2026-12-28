@@ -86,9 +86,9 @@ namespace PCTurbo
             Atualizacao.ApagarAntigo();
             while (!fechando)
             {
-                Atualizacao a = null; try { a = Atualizacao.Procurar(); } catch (Exception) { } // sem internet, tenta de novo depois
+                Atualizacao a = null; bool falhou = false; try { a = Atualizacao.Procurar(); } catch (Exception) { falhou = true; } // sem internet, tenta de novo em 5 minutos
                 if (a != null) W.Dispatcher.BeginInvoke(new Action(() => Oferecer(a)));
-                for (int i = 0; i < 6 * 3600 && !fechando; i++) Thread.Sleep(1000);
+                for (int i = 0; i < (falhou ? 300 : 3600) && !fechando; i++) Thread.Sleep(1000);
             }
         }
         void Oferecer(Atualizacao a)
