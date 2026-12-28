@@ -17,7 +17,7 @@ using Microsoft.Win32;
 #if NOVA
 [assembly: AssemblyVersion("9.1.0.0")]
 #else
-[assembly: AssemblyVersion("3.0.0.0")]
+[assembly: AssemblyVersion("3.1.0.0")]
 #endif
 
 namespace PCTurbo
@@ -58,6 +58,7 @@ namespace PCTurbo
                 }
                 catch (Exception e) { File.WriteAllText(rel, "ERRO\r\n" + e, new UTF8Encoding(true)); return 1; }
             }
+            if (cap == null) Atalho.Garantir();
             var app = new Application();
             app.DispatcherUnhandledException += (o, e) => { MessageBox.Show("Algo deu errado: " + e.Exception.Message, "PC Turbo"); e.Handled = true; };
             app.Run(new Tela(cap, Arg(args, "--perfil")).W);
