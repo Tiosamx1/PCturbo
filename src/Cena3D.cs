@@ -269,6 +269,16 @@ namespace PCTurbo
         }
 
         // Fan centrada na origem, soprando no eixo Z, com lado = tam.
+        // Recorta a hélice da foto num disco e põe para girar.
+        void Rodar(Peca q, Model3DGroup em, Material mat, Reais.Helice a, double cx, double cy, double z, double larg, double alt)
+        {
+            const int n = 48; var m = new MeshGeometry3D(); var nr = new Vector3D(0, 0, 1); m.Positions.Add(new Point3D()); m.Normals.Add(nr); m.TextureCoordinates.Add(new Point(a.U, a.V));
+            for (int i = 0; i <= n; i++) { double g = 2 * Math.PI * i / n, c = Math.Cos(g), s = Math.Sin(g); m.Positions.Add(new Point3D(c, s, 0)); m.Normals.Add(nr); m.TextureCoordinates.Add(new Point(a.U + a.Ru * c, a.V - a.Rv * s)); if (i > 0) { m.TriangleIndices.Add(0); m.TriangleIndices.Add(i); m.TriangleIndices.Add(i + 1); } } m.Freeze();
+            var gira = new AxisAngleRotation3D(nr, 0); giros.Add(gira); var t = new Transform3DGroup(); t.Children.Add(new RotateTransform3D(gira)); t.Children.Add(new ScaleTransform3D(a.Ru * larg, a.Rv * alt, 1)); t.Children.Add(new TranslateTransform3D(cx + (a.U - .5) * larg, cy + (.5 - a.V) * alt, z));
+            var o = new Model3DGroup { Transform = t }; em.Children.Add(o); var x = new GeometryModel3D(m, mat); o.Children.Add(x); donos[x] = q;
+        }
+        // Sem hélice reconhecida na foto, gira o miolo.
+        Reais.Helice Helice(string face, double raio) { return Reais.Helices(p.Foto(face), 1).FirstOrDefault() ?? new Reais.Helice { U = .5, V = .5, Ru = raio, Rv = raio }; }
         void Fan(Peca q, Transform3D onde, double tam, bool luz, int fase, bool moldura = true, string face = null)
         {
             var g = new Model3DGroup { Transform = onde }; q.Corpo.Children.Add(g);
@@ -285,8 +295,8 @@ namespace PCTurbo
             if (mf != null)
             {
                 // A foto fica na frente; só o miolo com as pás gira.
-                var gf = new AxisAngleRotation3D(new Vector3D(0, 0, 1), 0); giros.Add(gf); var rf = new Model3DGroup { Transform = new RotateTransform3D(gf) };
-                Por(q, new Malha().Foto(new Point3D(-h, -h, z + .002), new Point3D(h, -h, z + .002), new Point3D(h, h, z + .002), new Point3D(-h, h, z + .002)), mf, g); g.Children.Add(rf); Por(q, new Malha().Disco(0, 0, z + .006, h * .74, .37), mf, rf);
+                
+                Por(q, new Malha().Foto(new Point3D(-h, -h, z + .002), new Point3D(h, -h, z + .002), new Point3D(h, h, z + .002), new Point3D(-h, h, z + .002)), mf, g); Rodar(q, g, mf, Helice(face, .37), 0, 0, z + .006, h * 2, h * 2);
                 Por(q, new Malha().Caixa(-h, -h, -z, h, h, z - .01), mPreto, g); if (!luz) return;
                 Por(q, new Malha().Caixa(-h - .006, -h - .006, .03, h + .006, -h, .06).Caixa(-h - .006, h, .03, h + .006, h + .006, .06).Caixa(-h - .006, -h, .03, -h, h, .06).Caixa(h, -h, .03, h + .006, h, .06), Luz(fase + 1), g); Halo(b, 0, 0, z + .02, h * 1.25, fase); return;
             }
@@ -471,7 +481,7 @@ namespace PCTurbo
                 Por(q, f, mMetal, null, true); Por(q, new Malha().Cilindro(cx, cy, -.72, -.32, .22), mMetal);
                 Por(q, new Malha().Anel(cx, cy, -.18, .48, .05, 48).Anel(cx, cy, -.28, .48, .05, 48), mPreto);
                 double pc; var mc = Foto("cooler.frente", out pc);
-                if (mc != null) { Por(q, new Malha().Cilindro(cx, cy, -.3, -.14, .53, 48), mPreto); Por(q, new Malha().Disco(cx, cy, -.135, .53, .5), mc); var ga = new AxisAngleRotation3D(new Vector3D(0, 0, 1), 0); giros.Add(ga); var gg = new Model3DGroup { Transform = new RotateTransform3D(ga, new Point3D(cx, cy, 0)) }; q.Corpo.Children.Add(gg); Por(q, new Malha().Disco(cx, cy, -.13, .4, .5 * .4 / .53), mc, gg); }
+                if (mc != null) { Por(q, new Malha().Cilindro(cx, cy, -.3, -.14, .53, 48), mPreto); Por(q, new Malha().Disco(cx, cy, -.135, .53, .5), mc); Rodar(q, q.Corpo, mc, Helice("cooler.frente", .5 * .4 / .53), cx, cy, -.13, 1.06, 1.06); }
                 else
                 {
                     Fan(q, Girar(new Vector3D(0, 0, 1), 0, cx, cy, -.22), .98, false, 1, false); string mk = d.CpuCurto.Contains("Ryzen") ? "AMD" : d.CpuCurto.Contains("Core") || d.CpuCurto.Contains("Intel") ? "intel" : "";
@@ -523,6 +533,9 @@ namespace PCTurbo
             {
                 Por(q, new Malha().Caixa(x0, y1, -.76, x0 + comp, y1 + .04, .42), mCinza); Por(q, new Malha().Caixa(x0, y0, -.76, x0 + comp, y1, .42), mPreto);
                 if (mq != null) Por(q, new Malha().Foto(new Point3D(x0, y0 - .004, -.76), new Point3D(x0 + comp, y0 - .004, -.76), new Point3D(x0 + comp, y0 - .004, .42), new Point3D(x0, y0 - .004, .42)), mq);
+                if (mq != null) { var gb = new Model3DGroup { Transform = Girar(new Vector3D(1, 0, 0), 90, x0 + comp / 2, y0 - .008, -.17) }; q.Corpo.Children.Add(gb); var hs = Reais.Helices(p.Foto("gpu.frente"), 3); foreach (var a in hs) Rodar(q, gb, mq, a, 0, 0, 0, comp, 1.18);
+                    // Foto inclinada ou da traseira: cobre com hélices desenhadas, para a placa não ficar parada.
+                    if (hs.Count == 0) { int nf = fans; double ps = comp / nf; for (int i = 0; i < nf; i++) { double dm = Math.Min(1.06, ps * .96); Por(q, new Malha().Disco(ps * (i + .5) - comp / 2, 0, .004, dm / 2, .5), mPreto, gb); Fan(q, Girar(new Vector3D(1, 0, 0), 90, x0 + ps * (i + .5), y0 - .09, -.17), dm, false, i + 3, false); } } }
                 if (ml != null) Por(q, new Malha().Foto(new Point3D(x0, y0, .424), new Point3D(x0 + comp, y0, .424), new Point3D(x0 + comp, y1 + .04, .424), new Point3D(x0, y1 + .04, .424)), ml);
                 else { Texto(q, d.Gpu.Contains("RTX") ? "GEFORCE RTX" : d.GpuCurta.ToUpperInvariant(), x0 + .2, y0 + .15, .43, .16, comp * .5); Texto(q, d.GpuMarca.ToUpperInvariant(), x0 + comp * .68, y0 + .15, .43, .14, comp * .25, "#8FA0AF"); }
                 if (mq == null) { double ps = comp / fans; for (int i = 0; i < fans; i++) Fan(q, Girar(new Vector3D(1, 0, 0), 90, x0 + ps * (i + .5), y0 - .03, -.17), Math.Min(1.0, ps * .92), false, i + 3, false); }
@@ -640,7 +653,8 @@ namespace PCTurbo
             for (int i = 0; i < Fases; i++) { var c = CorDaFase(i, t); luzMat[i].Color = haloMat[i].Color = c; }
             luzA.Color = Esc(CorDaFase(1, t), .8); luzB.Color = Esc(CorDaFase(6, t), .7);
             }
-            if (!Parado) angulo += dt * (260 + Math.Max(0, temp - 40) * 12);
+            // As fans giram mesmo com as animações do Windows desligadas: aqui elas são o conteúdo, não um efeito de janela.
+            angulo += dt * (260 + Math.Max(0, temp - 40) * 12);
             foreach (var g in giros) g.Angle = angulo % 360;
 
             double s = Parado ? 1 : 1 - Math.Exp(-dt * 6);

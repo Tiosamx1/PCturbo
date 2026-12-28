@@ -64,6 +64,8 @@ namespace PCTurbo
             var a = l.FirstOrDefault(); if (a == null) return null; if (q.Id == "gpu" && Catalogo.Gpu(a.Nome) != Catalogo.Gpu(texto)) return null;
             var fortes = Limpo(texto).Split(' ').Where(x => !vagas.Contains(x)).ToList(); return fortes.Count >= 2 && (q.Id != "placa" && q.Id != "gpu" || fortes.All(x => Limpo(a.Nome).Replace(" ", "").Contains(x))) && Semelhanca(texto, a.Nome) >= .8 && (q.Detectada || fortes.Any(x => x.Any(char.IsDigit)) || fortes.Count >= 3) ? a : null;
         }
+        // Imagens ficam fora do controle do .NET e só saem depois da segunda passada. Chamar fora da tela, para não travar a animação.
+        public static void Liberar() { System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce; GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); }
         // Só baixa imagens do servidor de fotos da loja.
         public static byte[] Baixar(string url)
         {
@@ -132,8 +134,9 @@ namespace PCTurbo
             if (f.Id != "gpu.lado") return 0; int l = Math.Max(3, r.Width / 16); Func<int, double> claro = x0 => { double s = 0; for (int y = r.Y; y < r.Y + r.Height; y++) for (int x = x0; x < x0 + l; x++) { int n = (y * i.W + x) * 4; s += i.P[n] + i.P[n + 1] + i.P[n + 2]; } return s; };
             return claro(r.X + r.Width - l) > claro(r.X) ? 180 : 0;
         }
+        static BitmapSource Pedaco(Img i, Int32Rect r) { return new CroppedBitmap(BitmapSource.Create(i.W, i.H, 96, 96, PixelFormats.Bgra32, null, i.P, i.W * 4), r); }
         // Escolhe a melhor foto para a face. Devolve o índice, ou -1.
-        public static int Melhor(List<Img> l, Face f, out Int32Rect r) { int m = -1; double nota = 0; r = new Int32Rect(); for (int i = 0; i < l.Count; i++) { Int32Rect q; double n = Recortar(l[i], f, out q) - i * .015; if (n > nota) { nota = n; m = i; r = q; } } return m; }
+        public static int Melhor(List<Img> l, Face f, out Int32Rect r) { int m = -1; double nota = 0; r = new Int32Rect(); for (int i = 0; i < l.Count; i++) { Int32Rect q; double n = Recortar(l[i], f, out q) - i * .015; if (n > -.5 && f.Id == "gpu.frente" && Achar(Pedaco(l[i], q), 3).Count > 0) n += .6; /* a traseira da placa também é um retângulo: prefere a foto com hélices */ if (n > nota) { nota = n; m = i; r = q; } } return m; }
 
         public static string Curto(string nome)
         {
@@ -148,6 +151,50 @@ namespace PCTurbo
             if (q.Id == "fonte") { p["fonte.marca"] = Curto(nome); var m = Regex.Match(nome, @"\b(\d{3,4})\s*W\b", RegexOptions.IgnoreCase); if (m.Success) p["fonte.w"] = m.Groups[1].Value; }
             if (q.Id == "gab") { p["gab.marca"] = Curto(nome); p["gab.cor"] = tem(@"\b(branco|white|branca)\b") ? "branco" : "preto"; if (tem("aqu[áa]rio|front(al)?( e lateral)? em vidro|lateral e front(al)?|panor[âa]mic")) p["gab.tipo"] = "aquario"; else if (tem("mesh|malha|airflow")) p["gab.tipo"] = "malha"; }
             if (q.Id.StartsWith("ram") && rgb == "sim") p["ram.rgb"] = "sim";
+        }
+
+        // ---------- hélices ----------
+        // U, V = centro e Ru, Rv = raio, em fração da foto.
+        public class Helice { public double U, V, Ru, Rv, Nota; }
+        static readonly Dictionary<string, List<Helice>> helices = new Dictionary<string, List<Helice>>();
+        // Acha as hélices pela repetição das pás: em volta do centro certo, a luz sobe e desce de 5 a 13 vezes por volta, por igual.
+        public static List<Helice> Helices(string arq, int max)
+        {
+            List<Helice> r; if (helices.TryGetValue(arq + max, out r)) return r;
+            try { r = Achar(Abrir(File.ReadAllBytes(arq)), max); } catch (IOException) { } catch (NotSupportedException) { } catch (UnauthorizedAccessException) { }
+            return helices[arq + max] = r ?? new List<Helice>();
+        }
+        static List<Helice> Achar(BitmapSource s, int max)
+        {
+            var r = new List<Helice>();
+            {
+                double k = 130.0 / s.PixelHeight; if (k < 1) s = new TransformedBitmap(s, new ScaleTransform(k, k));
+                var c = new FormatConvertedBitmap(s, PixelFormats.Gray8, null, 0); int w = c.PixelWidth, h = c.PixelHeight; var p = new byte[w * h]; c.CopyPixels(p, w, 0);
+                const int A = 48; var co = new double[A]; var si = new double[A]; for (int i = 0; i < A; i++) { co[i] = Math.Cos(2 * Math.PI * i / A); si[i] = Math.Sin(2 * Math.PI * i / A); }
+                var v = new double[A]; Func<double, double, double, double[]> anel = (x, y, ra) =>
+                {
+                    // força de cada repetição (5 a 13) e, na posição 0, a variação total
+                    double m = 0; for (int i = 0; i < A; i++) { int a = Math.Max(0, Math.Min(w - 1, (int)(x + ra * co[i] + .5))), b = Math.Max(0, Math.Min(h - 1, (int)(y + ra * si[i] + .5))); v[i] = Math.Sqrt(p[b * w + a]); m += v[i]; }
+                    m /= A; var o = new double[14]; for (int i = 0; i < A; i++) o[0] += (v[i] - m) * (v[i] - m) / A;
+                    for (int n = 1; n <= 13; n++) { if (n == 4) continue; double a = 0, b = 0; for (int i = 0; i < A; i++) { int j = i * n % A; a += (v[i] - m) * co[j]; b += (v[i] - m) * si[j]; } double f = 2 * (a * a + b * b) / A / A; if (n < 4) o[0] -= f; else o[n] = f; } return o; /* o que varia só 1 a 3 vezes por volta é reflexo de luz */
+                };
+                double[] fr = { .45, .55, .65, .75, .85 }; int vez = 0;
+                Func<double, double, double, double[]> nota = (x, y, ra) => { var t = new double[14]; foreach (double f in fr) { var o = anel(x, y, ra * f); for (int n = 0; n < 14; n++) t[n] += o[n] / (o[0] + .15); } int q = 5; for (int n = 6; n <= 13; n++) if (t[n] > t[q]) q = n; return new[] { t[q] / fr.Length, q }; };
+                var cand = new List<double[]>(); double r0 = max > 1 ? h * .38 : h * .4;
+                for (double y = h * .3; y <= h * .72; y += 2) for (double x = max > 1 ? h * .35 : w * .35; x <= (max > 1 ? w - h * .35 : w * .65); x += 2) cand.Add(new[] { nota(x, y, r0)[0], x, y });
+                foreach (var q in cand.OrderByDescending(z => z[0]))
+                {
+                    if (r.Count == max || ++vez > 4000 || q[0] < .45 && r.Count == 0) break; if (r.Any(z => Math.Abs(z.U * w - q[1]) < h * .7)) continue; if (r.Count > 0 && (q[0] < r[0].Nota * .55 || Math.Abs(r[0].V * h - q[2]) > h * .12)) continue;
+                    double mx = q[1], my = q[2], mn = 0; for (double y = q[2] - 2; y <= q[2] + 2; y += .5) for (double x = q[1] - 2; x <= q[1] + 2; x += .5) { double n = nota(x, y, r0)[0]; if (n > mn) { mn = n; mx = x; my = y; } }
+                    // o raio vai até onde as pás somem
+                    int pas = (int)nota(mx, my, r0)[1]; double raio = r0 * .7, bom = 0; for (double ra = h * .2; ra < h * .5; ra += 1) { var o = anel(mx, my, ra); double f = o[pas] / (o[0] + .15); bom = Math.Max(bom, f); if (f > bom * .4 && ra - raio < h * .06) raio = Math.Max(raio, ra); }
+                    r.Add(new Helice { U = mx / w, V = my / h, Ru = raio / w, Rv = raio / h, Nota = mn });
+                }
+                // Fans da mesma placa têm o mesmo tamanho. Se só uma apareceu, a outra está do lado oposto.
+                if (max > 1 && r.Count == 1 && Math.Abs(r[0].U - .5) > r[0].Ru) r.Add(new Helice { U = 1 - r[0].U, V = r[0].V, Ru = r[0].Ru, Rv = r[0].Rv, Nota = 0 });
+                double ru = r.Select(z => z.Ru).DefaultIfEmpty(0).Min(), rv = r.Select(z => z.Rv).DefaultIfEmpty(0).Min(); foreach (var z in r) { z.Ru = ru; z.Rv = rv; }
+            }
+            return r;
         }
 
         // ---------- pinceis para a cena ----------
@@ -172,6 +219,7 @@ namespace PCTurbo
                         }
                         r = new[] { P(BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgra32, null, a, w * 4)), P(BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgra32, null, b, w * 4)) };
                     }
+                    foreach (var velha in cache.Keys.Where(z => !z.StartsWith(arq + "|") && Path.GetFileName(z.Split('|')[0]).Split('-')[0] == Path.GetFileName(arq).Split('-')[0]).ToList()) cache.Remove(velha); // a foto trocada sai da memória
                     cache[ch] = r;
                 }
                 catch (IOException) { return null; } catch (NotSupportedException) { return null; } catch (FileFormatException) { return null; } catch (UnauthorizedAccessException) { return null; }
@@ -179,14 +227,16 @@ namespace PCTurbo
             var im = (BitmapSource)r[0].ImageSource; prop = (double)im.PixelWidth / im.PixelHeight; return r;
         }
         // Coordenadas absolutas: sem isso o WPF estica a foto inteira em cada pedacinho da peça.
-        public static ImageBrush P(BitmapSource s) { if (s is RenderTargetBitmap) { var a = new byte[s.PixelWidth * s.PixelHeight * 4]; s.CopyPixels(a, s.PixelWidth * 4, 0); s = BitmapSource.Create(s.PixelWidth, s.PixelHeight, 96, 96, PixelFormats.Pbgra32, null, a, s.PixelWidth * 4); } s.Freeze(); var b = new ImageBrush(s) { ViewportUnits = BrushMappingMode.Absolute, Viewport = new Rect(0, 0, 1, 1), Stretch = Stretch.Fill, TileMode = TileMode.Tile }; /* com Tile a placa de vídeo usa a imagem direto */ RenderOptions.SetBitmapScalingMode(b, BitmapScalingMode.HighQuality); b.Freeze(); return b; }
+        public static ImageBrush P(BitmapSource s) { { if (s.Format != PixelFormats.Pbgra32) s = new FormatConvertedBitmap(s, PixelFormats.Pbgra32, null, 0); var a = new byte[s.PixelWidth * s.PixelHeight * 4]; s.CopyPixels(a, s.PixelWidth * 4, 0); s = BitmapSource.Create(s.PixelWidth, s.PixelHeight, 96, 96, PixelFormats.Pbgra32, null, a, s.PixelWidth * 4); } s.Freeze(); var b = new ImageBrush(s) { ViewportUnits = BrushMappingMode.Absolute, Viewport = new Rect(0, 0, 1, 1), Stretch = Stretch.Fill, TileMode = TileMode.Tile }; /* com Tile a placa de vídeo usa a imagem direto */ RenderOptions.SetBitmapScalingMode(b, BitmapScalingMode.HighQuality); b.Freeze(); return b; }
     }
 
     // Tela "Peças reais" do assistente.
     class EscolhaReal
     {
         readonly Window w; readonly Perfil p; readonly Diagnostico d; readonly StackPanel onde; readonly Action mudou; readonly List<PecaReal> pecas; PecaReal q; bool morto;
-        readonly Dictionary<string, List<Reais.Img>> fotos = new Dictionary<string, List<Reais.Img>>(); readonly Dictionary<string, List<Achado>> achados = new Dictionary<string, List<Achado>>(); readonly Dictionary<string, List<BitmapSource>> minis = new Dictionary<string, List<BitmapSource>>(), miniFotos = new Dictionary<string, List<BitmapSource>>();
+        readonly Dictionary<string, List<byte[]>> fotos = new Dictionary<string, List<byte[]>>(); // guarda o arquivo compactado; aberta, cada foto ocuparia uns 6 MB
+        Reais.Img Aberta(int n) { return Reais.Ler(Reais.Abrir(fotos[q.Id][n])); }
+         readonly Dictionary<string, List<Achado>> achados = new Dictionary<string, List<Achado>>(); readonly Dictionary<string, List<BitmapSource>> minis = new Dictionary<string, List<BitmapSource>>(), miniFotos = new Dictionary<string, List<BitmapSource>>();
         readonly Dictionary<string, string> texto = new Dictionary<string, string>(); string aviso = "", ajustar = ""; int fotoAjuste; public bool Ocupado { get; private set; }
         public EscolhaReal(Window win, Perfil perfil, Diagnostico diag, StackPanel em, Action aoMudar) { w = win; p = perfil; d = diag; onde = em; mudou = aoMudar; pecas = Reais.Lista(d); q = pecas[0]; foreach (var x in pecas) texto[x.Id] = p["real." + x.Id] != "" ? p["real." + x.Id] : x.Busca(p, d); }
         public void Fechar() { morto = true; }
@@ -229,28 +279,28 @@ namespace PCTurbo
         // Baixa as fotos do anúncio e escolhe sozinho a que está de frente para cada face.
         string Vestir(PecaReal x, Achado a)
         {
-            var bs = Reais.EmParalelo(a.Fotos.Take(12).ToList(), u => Reais.Abrir(Reais.Baixar(u))); if (bs.Count == 0) throw new InvalidOperationException("as fotos não abriram"); var im = Reais.EmParalelo(bs, Reais.Ler);
-            int ok = Aplicar(x, bs, im, a.Nome); w.Dispatcher.Invoke(new Action(() => { p["real." + x.Id] = a.Nome; Reais.Aprender(x, a.Nome, p); }));
+            var bs = Reais.EmParalelo(a.Fotos.Take(12).ToList(), u => { var b = Reais.Baixar(u); Reais.Abrir(b, 32); return b; }); if (bs.Count == 0) throw new InvalidOperationException("as fotos não abriram");
+            int ok = Aplicar(x, bs); w.Dispatcher.Invoke(new Action(() => { p["real." + x.Id] = a.Nome; Reais.Aprender(x, a.Nome, p); }));
             return ok == x.Faces.Length ? "Pronto. Confira no PC ao lado." : ok > 0 ? "Vesti uma parte. A outra não tinha foto de frente: escolha abaixo." : "Achei a peça, mas nenhuma foto está de frente. Escolha uma abaixo e marque a peça.";
         }
-        int Aplicar(PecaReal x, List<BitmapSource> bs, List<Reais.Img> im, string nome)
+        int Aplicar(PecaReal x, List<byte[]> bs)
         {
-            lock (fotos) { fotos[x.Id] = im; miniFotos[x.Id] = bs.Select(b => { double k = 160.0 / Math.Max(b.PixelWidth, b.PixelHeight); var c = new CachedBitmap(new TransformedBitmap(b, new ScaleTransform(k, k)), BitmapCreateOptions.None, BitmapCacheOption.OnLoad); c.Freeze(); return (BitmapSource)c; }).ToList(); }
-            int ok = 0; foreach (var f in x.Faces) { Int32Rect r; int m = Reais.Melhor(im, f, out r); if (m >= 0) { Guardar(x, f, im[m], r, Reais.Giro(im[m], r, f), m); ok++; } else { var fc = f; w.Dispatcher.Invoke(new Action(() => p["foto." + fc.Id] = "")); } } w.Dispatcher.BeginInvoke(mudou); return ok;
+            lock (fotos) { fotos[x.Id] = bs; miniFotos[x.Id] = bs.Select(b => Reais.Abrir(b, 160)).ToList(); } var im = Reais.EmParalelo(bs, b => Reais.Ler(Reais.Abrir(b)));
+            int ok = 0; foreach (var f in x.Faces) { Int32Rect r; int m = Reais.Melhor(im, f, out r); if (m >= 0) { Guardar(x, f, im[m], r, Reais.Giro(im[m], r, f), m); ok++; } else { var fc = f; w.Dispatcher.Invoke(new Action(() => p["foto." + fc.Id] = "")); } } im = null; Reais.Liberar(); w.Dispatcher.BeginInvoke(mudou); return ok;
         }
         void Guardar(PecaReal x, Face f, Reais.Img i, Int32Rect r, int giro, int n)
         {
             string arq = f.Id + "-" + Guid.NewGuid().ToString("N").Substring(0, 8) + ".png"; Reais.Gravar(Path.Combine(p.PastaFotos, arq), i, r, giro);
             w.Dispatcher.Invoke(new Action(() => { p["foto." + f.Id] = arq; p["foto." + f.Id + ".n"] = n.ToString(); p["foto." + f.Id + ".r"] = r.X + "," + r.Y + "," + r.Width + "," + r.Height + "," + giro; p["foto." + f.Id + ".para"] = x.Para == null ? "" : x.Para(p, d); }));
         }
-        void Usar(Face f, int n) { Int32Rect r; if (Reais.Recortar(fotos[q.Id][n], f, out r) > 0) { Guardar(q, f, fotos[q.Id][n], r, Reais.Giro(fotos[q.Id][n], r, f), n); aviso = "Pronto. Confira no PC ao lado."; mudou(); } else { ajustar = f.Id; fotoAjuste = n; aviso = ""; } Desenhar(); }
+        void Usar(Face f, int n) { var im = Aberta(n); Int32Rect r; if (Reais.Recortar(im, f, out r) > 0) { Guardar(q, f, im, r, Reais.Giro(im, r, f), n); aviso = "Pronto. Confira no PC ao lado."; mudou(); } else { ajustar = f.Id; fotoAjuste = n; aviso = ""; } Desenhar(); }
         void Virar(Face f)
         {
-            var v = p["foto." + f.Id + ".r"].Split(',').Select(int.Parse).ToArray(); int n = p.Num("foto." + f.Id + ".n", 99); if (n >= fotos[q.Id].Count) return; Guardar(q, f, fotos[q.Id][n], new Int32Rect(v[0], v[1], v[2], v[3]), (v[4] + 180) % 360, n); mudou(); Desenhar();
+            var v = p["foto." + f.Id + ".r"].Split(',').Select(int.Parse).ToArray(); int n = p.Num("foto." + f.Id + ".n", 99); if (n >= fotos[q.Id].Count) return; Guardar(q, f, Aberta(n), new Int32Rect(v[0], v[1], v[2], v[3]), (v[4] + 180) % 360, n); mudou(); Desenhar();
         }
         void Ajuste(Face f)
         {
-            var im = fotos[q.Id][fotoAjuste]; double k = Math.Min(470.0 / im.W, 420.0 / im.H); var h = Tx("Arraste sobre a foto para marcar só a peça: " + f.Rotulo.ToLower() + ".", null, 14, true); h.Margin = new Thickness(0, 10, 0, 8); onde.Children.Add(h);
+            var im = Aberta(fotoAjuste); double k = Math.Min(470.0 / im.W, 420.0 / im.H); var h = Tx("Arraste sobre a foto para marcar só a peça: " + f.Rotulo.ToLower() + ".", null, 14, true); h.Margin = new Thickness(0, 10, 0, 8); onde.Children.Add(h);
             var c = new Canvas { Width = im.W * k, Height = im.H * k, HorizontalAlignment = HorizontalAlignment.Left, Background = Brushes.White, Cursor = Cursors.Cross, ClipToBounds = true }; var bmp = BitmapSource.Create(im.W, im.H, 96, 96, PixelFormats.Bgra32, null, im.P, im.W * 4); c.Children.Add(new Image { Source = bmp, Width = c.Width, Height = c.Height });
             Shape m = f.Redonda ? (Shape)new Ellipse() : new Rectangle(); m.Stroke = Tinta.P("#0891B2"); m.StrokeThickness = 3; m.Fill = Tinta.P("#3322D3EE"); m.IsHitTestVisible = false; c.Children.Add(m); Point ini = new Point(); Rect sel = new Rect(); bool arr = false;
             Action<Rect> por = r => { sel = r; Canvas.SetLeft(m, r.X); Canvas.SetTop(m, r.Y); m.Width = r.Width; m.Height = r.Height; }; Int32Rect a; Reais.Recortar(im, f, out a); por(new Rect(a.X * k, a.Y * k, a.Width * k, a.Height * k));
@@ -262,7 +312,7 @@ namespace PCTurbo
         void Minha()
         {
             var o = new Microsoft.Win32.OpenFileDialog { Title = "Foto da peça, de frente", Filter = "Fotos|*.jpg;*.jpeg;*.png;*.bmp" }; if (o.ShowDialog(w) != true) return; var x = q; string arq = o.FileName;
-            Fundo(() => { var s = Reais.Abrir(File.ReadAllBytes(arq)); return Aplicar(x, new List<BitmapSource> { s }, new List<Reais.Img> { Reais.Ler(s) }, ""); }, n => { if (n == 0) { ajustar = x.Faces[0].Id; fotoAjuste = 0; } aviso = n > 0 ? "Pronto. Confira no PC ao lado." : ""; });
+            Fundo(() => Aplicar(x, new List<byte[]> { File.ReadAllBytes(arq) }), n => { if (n == 0) { ajustar = x.Faces[0].Id; fotoAjuste = 0; } aviso = n > 0 ? "Pronto. Confira no PC ao lado." : ""; });
         }
         public void Tudo()
         {
@@ -271,11 +321,21 @@ namespace PCTurbo
                 r => aviso = (r.Item1.Count > 0 ? "Encontrei: " + string.Join(", ", r.Item1) + ". Confira se são as suas." : "") + (r.Item2.Count > 0 ? (r.Item1.Count > 0 ? " " : "") + "Escolha você: " + string.Join(", ", r.Item2) + "." : ""));
         }
 #if TESTE
+        // Marca na foto as hélices encontradas.
+        public static void ProvarHelices(string pasta)
+        {
+            foreach (var f in Directory.GetFiles(pasta, "*.png").Where(x => !x.EndsWith(".m.png")))
+            {
+                var t = System.Diagnostics.Stopwatch.StartNew(); var l = Reais.Helices(f, f.Contains("gpu") ? 3 : 1); var s = Reais.Abrir(File.ReadAllBytes(f)); int w = s.PixelWidth, h = s.PixelHeight; var v = new DrawingVisual();
+                using (var c = v.RenderOpen()) { c.DrawImage(s, new Rect(0, 0, w, h)); foreach (var x in l) { c.DrawEllipse(null, new Pen(Brushes.Red, 4), new Point(x.U * w, x.V * h), x.Ru * w, x.Rv * h); c.DrawEllipse(Brushes.Yellow, null, new Point(x.U * w, x.V * h), 5, 5); } c.DrawText(Tinta.T(string.Join(" ", l.Select(x => x.Nota.ToString("0.00"))) + " " + t.ElapsedMilliseconds + "ms", h / 10.0, Brushes.Yellow), new Point(4, 2)); }
+                var b = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32); b.Render(v); var e = new PngBitmapEncoder(); e.Frames.Add(BitmapFrame.Create(b)); using (var z = File.Create(f + ".m.png")) e.Save(z);
+            }
+        }
         // Confere a escolha automática com peças de vários PCs e grava os recortes para olhar.
         public static void Provar(string pasta)
         {
             Directory.CreateDirectory(pasta); var d = new Diagnostico { VramGB = 8, Gpu = "x" }; d.Pentes.Clear(); var l = Reais.Lista(d); var o = new System.Text.StringBuilder();
-            var ps = "placa=MSI PRO B660M-A DDR4;placa=Gigabyte B550M AORUS ELITE;placa=ASUS TUF GAMING B650-PLUS WIFI;gpu=Gigabyte RTX 4060;gpu=XFX RX 7600;gpu=Galax RTX 5070;gpu=ASUS RTX 4070 SUPER;ram=Corsair Vengeance RGB;ram=XPG Spectrix D35G;cooler=cooler AMD Wraith Stealth;cooler=air cooler Rise Mode G700;cooler=water cooler Corsair H100i 240mm;fans=fan Corsair iCUE 120mm;fans=fan Husky Gaming 120mm;fonte=fonte XPG Pylon 650W;fonte=fonte Corsair CX650;fonte=fonte MSI MAG A650BN;gab=gabinete Rise Mode Galaxy Glass;gab=gabinete Corsair 4000D".Split(';');
+            var ps = "placa=MSI PRO B660M-A DDR4;placa=Gigabyte B550M AORUS ELITE;placa=ASUS TUF GAMING B650-PLUS WIFI;gpu=Gigabyte RTX 4060;gpu=XFX RX 7600;gpu=Galax RTX 5070;gpu=ASUS RTX 4070 SUPER;gpu=MSI RTX 5060 Ventus;gpu=Galax RTX 5060 Ti;gpu=Gigabyte RTX 5070 Ti;gpu=PNY RTX 5070;gpu=Sapphire RX 9060 XT;gpu=XFX RX 9070 XT;gpu=Zotac RTX 5060;ram=Corsair Vengeance RGB;ram=XPG Spectrix D35G;cooler=cooler AMD Wraith Stealth;cooler=air cooler Rise Mode G700;cooler=water cooler Corsair H100i 240mm;fans=fan Corsair iCUE 120mm;fans=fan Husky Gaming 120mm;fonte=fonte XPG Pylon 650W;fonte=fonte Corsair CX650;fonte=fonte MSI MAG A650BN;gab=gabinete Rise Mode Galaxy Glass;gab=gabinete Corsair 4000D".Split(';');
             var r = Reais.EmParalelo(ps, s =>
             {
                 try

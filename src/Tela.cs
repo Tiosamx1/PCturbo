@@ -55,6 +55,7 @@ namespace PCTurbo
             Clique("Analisar", Analisar); Clique("SalvarRel", Salvar); Clique("Aplicar", Aplicar); Clique("Desfazer", Desfazer); Clique("Medir", Medir);
             Clique("Fechar", W.Close); Clique("Minimizar", () => W.WindowState = WindowState.Minimized);
             Clique("Maximizar", () => W.WindowState = W.WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized);
+            W.StateChanged += (o, e) => { if (W.WindowState == WindowState.Minimized) Aliviar(); };
             W.StateChanged += (o, e) => A<Grid>("Raiz").Margin = new Thickness(W.WindowState == WindowState.Maximized ? 7 : 0); // sem isso as bordas saem da tela
             Clique("PecasReais", () => { AbrirAssistente(); if (assistente != null) assistente.Ir(4); }); Clique("Editar", AbrirAssistente); Clique("AvisoRevisar", () => { FecharAviso(); AbrirAssistente(); }); Clique("AvisoOk", FecharAviso);
             Clique("Separar", () => { if (cena == null) return; cena.Aberto = !cena.Aberto; A<Button>("Separar").Content = cena.Aberto ? "Montar peças" : "Separar peças"; });
@@ -195,6 +196,8 @@ namespace PCTurbo
             }
 #endif
         }
+        // Devolve ao Windows a memória que sobrou: ao minimizar e ao sair da escolha de peças.
+        void Aliviar() { new Thread(() => { Thread.Sleep(1500); Reais.Liberar(); }) { IsBackground = true }.Start(); }
         void Prender()
         {
             var v = A<Viewport3D>("Vista"); double w = v.ActualWidth, h = v.ActualHeight; bool foco = cena.Selecionada != null || cena.Aberto;
@@ -220,8 +223,8 @@ namespace PCTurbo
             {
                 assistente = null; A<ColumnDefinition>("ColPc").Width = new GridLength(450); perfil.Lembrar(diag.Assinatura());
                 try { perfil.Salvar(); } catch (Exception x) { Rodape("Não foi possível salvar o setup: " + x.Message); }
-                A<TabControl>("Abas").SelectedIndex = 1; Arrumar(); MontarCena(); Analisar();
-            }, () => { remontar.Stop(); assistente = null; A<ColumnDefinition>("ColPc").Width = new GridLength(450); Arrumar(); MontarCena(); });
+                A<TabControl>("Abas").SelectedIndex = 1; Arrumar(); MontarCena(); Analisar(); Aliviar();
+            }, () => { remontar.Stop(); assistente = null; A<ColumnDefinition>("ColPc").Width = new GridLength(450); Arrumar(); MontarCena(); Aliviar(); });
             Arrumar();
         }
         void FecharAviso() { A<Border>("Aviso").Visibility = Visibility.Collapsed; }
@@ -378,7 +381,7 @@ namespace PCTurbo
                     var x = cenas[n].Split(':'); if (pq != n + 1) pq = n + 1; else return;
                     if (x[0] == "tudo") { AbrirAssistente(); assistente.Ir(4); assistente.Real.Tudo(); }
                     else if (x[0] == "ver") assistente.Real.Ver(x[1]); else if (x[0] == "ajuste") assistente.Real.VerAjuste(x[1]);
-                    else { if (assistente != null) assistente.Concluir(); remontar.Stop(); abas.SelectedIndex = 1; Arrumar(); MontarCena(); cena.Reiniciar(); if (x[0] == "peca") cena.Selecionar(x[1]); else if (x[0] == "aberto") cena.Aberto = true; else if (x[0] == "giro") { cena.Arrastar((-24 - double.Parse(x[1])) / .35, x.Length > 2 ? (double.Parse(x[2]) - 9) / .3 : 0); } }
+                    else { if (x[0] == "depois" || x[0] == "espera") return; if (assistente != null) assistente.Concluir(); remontar.Stop(); abas.SelectedIndex = 1; Arrumar(); MontarCena(); cena.Reiniciar(); if (x[0] == "peca") cena.Selecionar(x[1]); else if (x[0] == "aberto") cena.Aberto = true; else if (x[0] == "giro") { cena.Arrastar((-24 - double.Parse(x[1])) / .35, x.Length > 2 ? (double.Parse(x[2]) - 9) / .3 : 0); } }
                 };
             }
 #endif
@@ -387,6 +390,9 @@ namespace PCTurbo
             {
                 if (ce && central.Ocupado || compra.Ocupado || rede.Ocupado || assistente != null && assistente.Real != null && assistente.Real.Ocupado) return; if (remontar.IsEnabled) return;
                 W.UpdateLayout(); for (int i = 0; i < 90; i++) cena.Atualizar(3 + i * .033, .033); Prender(); W.UpdateLayout();
+#if TESTE
+                if (rea != null && rea.Split(';')[Math.Min(n, rea.Split(';').Length - 1)] == "espera") { if (++n >= total) { t.Stop(); W.Close(); } else preparar(); return; }
+#endif
                 var v = (FrameworkElement)W.Content; const double k = 1.25;
                 var b = new RenderTargetBitmap((int)(W.ActualWidth * k), (int)(W.ActualHeight * k), 96 * k, 96 * k, PixelFormats.Pbgra32);
                 var f = new DrawingVisual(); using (var d = f.RenderOpen()) d.DrawRectangle(W.Background, null, new Rect(0, 0, W.ActualWidth, W.ActualHeight));

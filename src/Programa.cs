@@ -17,7 +17,7 @@ using Microsoft.Win32;
 #if NOVA
 [assembly: AssemblyVersion("9.1.0.0")]
 #else
-[assembly: AssemblyVersion("3.5.1.0")]
+[assembly: AssemblyVersion("3.5.2.0")]
 #endif
 
 namespace PCTurbo
@@ -34,6 +34,7 @@ namespace PCTurbo
                 string z = Arg(args, "--janelateste"); if (z == "pctfundo") { System.Threading.Thread.Sleep(40000); return 0; }
                 var j = new System.Windows.Window { Width = 200, Height = 100, Title = z, ShowActivated = false }; j.Closing += (o, e) => e.Cancel = z == "pctteimosa"; new System.Threading.Timer(o => Environment.Exit(0), null, 40000, -1); j.ShowDialog(); return 0;
             }
+            if (args.Contains("--testehelices")) { EscolhaReal.ProvarHelices(Arg(args, "--testehelices")); return 0; }
             if (args.Contains("--testereais")) { EscolhaReal.Provar(Arg(args, "--testereais")); return 0; }
             if (args.Contains("--testerede")) { Rede.Provar(Arg(args, "--testerede")); return 0; }
             if (args.Contains("--testeorcamento")) { TesteOrcamento.Rodar(Arg(args, "--testeorcamento")); return 0; }
