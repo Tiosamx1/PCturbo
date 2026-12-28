@@ -11,57 +11,100 @@ namespace PCTurbo
 {
     class Produto
     {
-        public string Codigo, Nome, Vendedor, Tipo, Modelo; public double Preco; public int Watts, GB, Indice;
-        public string Link { get { return "https://www.kabum.com.br/produto/" + Codigo; } }
-        public bool DaLoja { get { return Vendedor == "KaBuM!"; } }
+        public string Loja = "KaBuM!", Link = "", Nome, Vendedor, Tipo, Modelo; public double Preco; public int Watts, GB, Indice;
+        public List<Produto> Outras = new List<Produto>(); // a mesma peça nas outras lojas
+        public bool DaLoja { get { return Vendedor == Loja; } }
+        public string Chave { get { return Tipo + Modelo + (Tipo == "gpu" || Tipo == "ram" ? GB : 0); } }
     }
 
-    // Consulta a busca pública da KaBuM!. Só vai o nome da peça procurada, nada sobre o PC ou a pessoa.
+    // Lê as páginas públicas de busca das lojas que permitem consulta. Só vai o nome da peça, nada sobre o PC ou a pessoa.
+    // Google, Terabyte e Pichau recusam programas: para eles existe o botão que abre a busca no navegador.
     static class Loja
     {
         static readonly Dictionary<string, Tuple<DateTime, List<Produto>>> memoria = new Dictionary<string, Tuple<DateTime, List<Produto>>>();
-        public static List<Produto> Buscar(IEnumerable<string> buscas)
+        static readonly Dictionary<string, string> sites = new Dictionary<string, string> { { "KaBuM!", "https://www.kabum.com.br" }, { "Waz", "https://www.waz.com.br" }, { "Chipart", "https://www.chipart.com.br" }, { "Patoloco", "https://patoloco.com.br" } };
+        // Cada busca é "loja|caminho". Uma loja fora do ar não derruba as outras: volta em "falharam".
+        public static List<Produto> Buscar(IEnumerable<string> buscas, List<string> falharam)
         {
-            var r = new List<Produto>(); var fila = new Queue<string>(buscas.Distinct()); int total = fila.Count, falhas = 0; Exception erro = null; var ts = new List<Thread>();
-            for (int i = 0; i < 3; i++)
+            var r = new List<Produto>(); var ts = new List<Thread>(); Exception erro = null;
+            foreach (var g in buscas.Distinct().GroupBy(b => b.Split('|')[0]))
             {
-                var t = new Thread(() =>
+                string loja = g.Key; var fila = new Queue<string>(g); int total = fila.Count, falhas = 0;
+                for (int i = 0; i < (loja == "KaBuM!" ? 3 : 2); i++)
                 {
-                    while (true)
+                    var t = new Thread(() =>
                     {
-                        string b; lock (r) { if (fila.Count == 0) return; b = fila.Dequeue(); }
-                        try { var l = Uma(b); lock (r) r.AddRange(l); } catch (Exception e) { lock (r) { falhas++; erro = e; } }
-                    }
-                }) { IsBackground = true }; ts.Add(t); t.Start();
+                        while (true)
+                        {
+                            string b; lock (fila) { if (fila.Count == 0) return; b = fila.Dequeue(); }
+                            try { var l = Uma(b); lock (r) r.AddRange(l); } catch (Exception e) { lock (r) { erro = e; if (++falhas * 2 >= total && !falharam.Contains(loja)) falharam.Add(loja); } }
+                        }
+                    }) { IsBackground = true }; ts.Add(t); t.Start();
+                }
             }
             foreach (var t in ts) t.Join();
-            // Com metade das buscas perdida, a recomendação sairia errada.
-            if (falhas * 2 >= total) throw new InvalidOperationException("a loja não respondeu (" + (erro == null ? "sem detalhes" : erro.Message.Trim()) + ")");
-            return r.GroupBy(p => p.Codigo).Select(g => g.First()).ToList();
+            if (r.Count == 0) throw new InvalidOperationException("nenhuma loja respondeu (" + (erro == null ? "sem detalhes" : erro.Message.Trim()) + ")");
+            return r.GroupBy(p => p.Link).Select(g => g.First()).ToList();
         }
         static List<Produto> Uma(string busca)
         {
             lock (memoria) { Tuple<DateTime, List<Produto>> m; if (memoria.TryGetValue(busca, out m) && (DateTime.Now - m.Item1).TotalMinutes < 60) return m.Item2; }
-            ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072; var q = (HttpWebRequest)WebRequest.Create("https://www.kabum.com.br/busca/" + busca);
-            q.UserAgent = "PCTurbo"; q.Timeout = 20000; q.ReadWriteTimeout = 20000; q.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
+            var x = busca.Split('|'); ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072; var q = (HttpWebRequest)WebRequest.Create(sites[x[0]] + x[1]);
+            q.UserAgent = "PCTurbo"; q.Timeout = 15000; q.ReadWriteTimeout = 15000; q.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
             string h; using (var r = q.GetResponse()) using (var s = new StreamReader(r.GetResponseStream())) h = s.ReadToEnd();
-            var l = Ler(h); lock (memoria) memoria[busca] = Tuple.Create(DateTime.Now, l); return l;
+            var l = Ler(x[0], h); lock (memoria) memoria[busca] = Tuple.Create(DateTime.Now, l); return l;
         }
-        public static List<Produto> Ler(string html)
+        public static List<Produto> Ler(string loja, string html)
         {
-            int a = html.IndexOf("__NEXT_DATA__"); if (a < 0) throw new InvalidDataException("a página da loja mudou"); a = html.IndexOf('>', a) + 1; int b = html.IndexOf("</script>", a);
-            var js = new JavaScriptSerializer { MaxJsonLength = 50000000 }; object d = js.DeserializeObject(html.Substring(a, b - a));
-            foreach (var k in new[] { "props", "pageProps", "data", "catalogServer", "data" }) { if (d is string) d = js.DeserializeObject((string)d); var m = d as Dictionary<string, object>; if (m == null || !m.TryGetValue(k, out d)) throw new InvalidDataException("a página da loja mudou"); }
-            var l = new List<Produto>();
-            foreach (var o in (object[])d)
+            var l = new List<Produto>(); string site = sites[loja];
+            Action<string, double, string, string> novo = (nome, preco, link, vend) =>
             {
-                var p = (Dictionary<string, object>)o; Func<string, object> v = k => { object x; return p.TryGetValue(k, out x) ? x : null; };
-                if (!Equals(v("available"), true)) continue; double pr = Convert.ToDouble(v("priceWithDiscount") ?? 0); if (pr <= 0) pr = Convert.ToDouble(v("price") ?? 0);
-                string cod = Convert.ToString(v("code")); if (pr <= 0 || !Regex.IsMatch(cod, @"^\d+$")) continue;
-                var n = new Produto { Codigo = cod, Nome = Convert.ToString(v("name")).Trim(), Vendedor = Convert.ToString(v("sellerName")).Trim(), Preco = pr }; if (Catalogo.Reconhecer(n)) l.Add(n);
+                // O link vem da página: só vale se continuar dentro da própria loja.
+                link = WebUtility.HtmlDecode(link); if (link.StartsWith("/") && !link.StartsWith("//")) link = site + link; if (preco <= 0 || !link.StartsWith(site + "/")) return;
+                var n = new Produto { Loja = loja, Link = link, Nome = Regex.Replace(WebUtility.HtmlDecode(nome), @"\s+", " ").Trim(), Vendedor = vend, Preco = preco }; if (Catalogo.Reconhecer(n)) l.Add(n);
+            };
+            if (loja == "KaBuM!") Kabum(html, novo); else if (loja == "Waz") Waz(html, novo);
+            else if (loja == "Chipart")
+            {
+                var ps = Regex.Split(html, "class=\"productCarrousselCard"); if (ps.Length < 2) throw Mudou();
+                foreach (var p in ps.Skip(1)) { var a = Regex.Match(p, "<a href=\"(/produto/[^\"]+)\"[^>]*? title=\"([^\"]+)\""); var v = Regex.Match(p, "texto-preco-produto\">\\s*R\\$\\s*([\\d.]+,\\d\\d)"); if (a.Success && v.Success && p.Contains("buy-product")) novo(a.Groups[2].Value, Real(v.Groups[1].Value), a.Groups[1].Value, loja); }
+            }
+            else
+            {
+                var ps = Regex.Split(html, "<article id=\"variacao"); if (ps.Length < 2) throw Mudou();
+                foreach (var p in ps.Skip(1)) { var a = Regex.Match(p, "<a href=\"([^\"]+)\" title=\"([^\"]+)\""); var v = Regex.Match(p, "class=\"price-new\">.*?>\\s*([\\d.]+,\\d\\d)\\s*<", RegexOptions.Singleline); if (a.Success && v.Success) novo(a.Groups[2].Value, Real(v.Groups[1].Value), a.Groups[1].Value, loja); }
             }
             return l;
         }
+        static Exception Mudou() { return new InvalidDataException("a página da loja mudou"); }
+        static double Real(string s) { return double.Parse(s.Replace(".", "").Replace(',', '.'), System.Globalization.CultureInfo.InvariantCulture); }
+        static JavaScriptSerializer Js() { return new JavaScriptSerializer { MaxJsonLength = 50000000 }; }
+        static object Campo(object d, string k) { var m = d as Dictionary<string, object>; object x; return m != null && m.TryGetValue(k, out x) ? x : null; }
+        static void Kabum(string html, Action<string, double, string, string> novo)
+        {
+            int a = html.IndexOf("__NEXT_DATA__"); if (a < 0) throw Mudou(); a = html.IndexOf('>', a) + 1; int b = html.IndexOf("</script>", a); object d = Js().DeserializeObject(html.Substring(a, b - a));
+            foreach (var k in new[] { "props", "pageProps", "data", "catalogServer", "data" }) { if (d is string) d = Js().DeserializeObject((string)d); d = Campo(d, k); if (d == null) throw Mudou(); }
+            foreach (var p in (object[])d)
+            {
+                if (!Equals(Campo(p, "available"), true)) continue; double pr = Convert.ToDouble(Campo(p, "priceWithDiscount") ?? 0); if (pr <= 0) pr = Convert.ToDouble(Campo(p, "price") ?? 0);
+                string cod = Convert.ToString(Campo(p, "code")); if (Regex.IsMatch(cod, @"^\d+$")) novo(Convert.ToString(Campo(p, "name")), pr, "/produto/" + cod, Convert.ToString(Campo(p, "sellerName")).Trim());
+            }
+        }
+        static void Waz(string html, Action<string, double, string, string> novo)
+        {
+            bool achou = false;
+            foreach (Match m in Regex.Matches(html, "<script type=\"application/ld\\+json\"[^>]*>(.*?)</script>", RegexOptions.Singleline))
+            {
+                var itens = Campo(Js().DeserializeObject(m.Groups[1].Value), "itemListElement") as object[]; if (itens == null) continue;
+                foreach (var i in itens)
+                {
+                    var p = Campo(i, "item"); var of = Campo(p, "offers"); var o = Campo(of, "offers") as object[]; if (o == null) continue; achou = true;
+                    if (o.Any(x => Convert.ToString(Campo(x, "availability")).EndsWith("/InStock"))) novo(Convert.ToString(Campo(p, "name")), Convert.ToDouble(Campo(of, "lowPrice") ?? 0), Convert.ToString(Campo(p, "@id")), "Waz");
+                }
+            }
+            if (!achou) throw Mudou();
+        }
+        public static string NoGoogle(Produto p) { return "https://www.google.com/search?udm=28&hl=pt-BR&gl=br&q=" + Uri.EscapeDataString(Catalogo.ParaBusca(p)); }
     }
 
     // Força aproximada em jogos. Serve para comparar uma peça com a outra, não para prever FPS.
@@ -87,8 +130,10 @@ namespace PCTurbo
             var m = Regex.Match(n, @"ryzen\s*[3579][\s-]*(\d{4}(?:x3d|xt|gt|x|g|f|t)?)\b", RegexOptions.IgnoreCase); if (m.Success) return "r" + m.Groups[1].Value.ToLowerInvariant();
             m = Regex.Match(n, @"\bi[3579][\s-]*(\d{4,5})(k?)(?:f|s)?\b", RegexOptions.IgnoreCase); return m.Success ? "i" + m.Groups[1].Value + m.Groups[2].Value.ToLowerInvariant() : "";
         }
+        public static string ParaBusca(Produto p) { return p.Tipo == "cooler" ? "air cooler 120mm AMD Intel" : p.Tipo == "fonte" ? "fonte " + p.Watts + "W 80 plus" : (p.Tipo == "cpu" ? "processador " : p.Tipo == "gpu" ? "placa de vídeo " : "") + Bonito(p); }
         public static string Gpu(string n)
         {
+            n = Regex.Replace(n, @"geforce\s+(?=[345]0[5-9]0\b)", "GeForce RTX ", RegexOptions.IgnoreCase);
             var m = Regex.Match(n, @"\b(rtx|gtx|rx|arc)\s*-?\s*([ab]?\d{3,4})\s*-?\s*(ti\s*super|ti|super|xtx|xt|gre)?\b", RegexOptions.IgnoreCase); return m.Success ? Regex.Replace(m.Value, @"[\s-]", "").ToLowerInvariant() : "";
         }
         public static int ForcaCpu(string m) { Tuple<string, int> t; return cpus.TryGetValue(m, out t) ? t.Item2 : 0; }
@@ -140,20 +185,25 @@ namespace PCTurbo
         bool TemHd { get { var s = d.Discos.FirstOrDefault(k => k.Sistema); return s != null && s.Tipo == "HD"; } }
         public List<string> Buscas()
         {
-            var l = new List<string> { "ssd-nvme-1tb" }; if (d.Notebook) return l;
-            if (soquete == "am4") l.AddRange(new[] { "processador-ryzen-am4", "ryzen-5-5600", "ryzen-7-5700x" }); if (soquete == "am5") l.AddRange(new[] { "processador-ryzen-am5", "ryzen-7-7800x3d" }); if (soquete == "1700") l.AddRange(new[] { "processador-intel-lga1700", "processador-core-i7-14700k" });
-            l.AddRange(new[] { "placa-de-video-rtx-3050", "placa-de-video-rtx-5060", "placa-de-video-rtx-5070", "placa-de-video-rx-7600", "placa-de-video-rx-9060-xt", "placa-de-video-rx-9070", "placa-de-video-arc-b580", "fonte-650w-80-plus", "fonte-atx-750w", "fonte-850w-80-plus-gold" });
-            if (coolerPadrao) l.Add("air-cooler-120mm"); if (PoucaRam) l.Add("memoria-ram-" + Ddr + "-16gb"); return l;
+            var l = new List<string>(); Action<string, string> b = (loja, caminhos) => { foreach (var c in caminhos.Split(' ')) l.Add(loja + "|" + c); };
+            const string k = "KaBuM!", w = "Waz", c1 = "Chipart", pl = "Patoloco", ch = "/pesquisa?f_departamento=hardware&sort=disponivel+desc%2c+data_lancamento+desc&f_secao=", pb = "/busca/?buscar-por=";
+            b(k, "/busca/ssd-nvme-1tb"); b(w, "/hardware/armazenamento/ssd"); b(c1, ch + "ssd"); b(pl, pb + "nvme"); if (d.Notebook) return l;
+            if (soquete == "am4") b(k, "/busca/processador-ryzen-am4 /busca/ryzen-5-5600 /busca/ryzen-7-5700x"); if (soquete == "am5") b(k, "/busca/processador-ryzen-am5 /busca/ryzen-7-7800x3d"); if (soquete == "1700") b(k, "/busca/processador-intel-lga1700 /busca/processador-core-i7-14700k");
+            if (soquete == "am4" || soquete == "am5" || soquete == "1700") { b(w, "/hardware/processador /hardware/processador?page=2 /hardware/processador?page=3 /hardware/processador?page=4"); b(c1, ch + "processadores " + ch + "processadores&page=2"); b(pl, soquete == "1700" ? pb + "core+i5 " + pb + "core+i7" : pb + "ryzen"); }
+            b(k, "/busca/placa-de-video-rtx-3050 /busca/placa-de-video-rtx-5060 /busca/placa-de-video-rtx-5070 /busca/placa-de-video-rx-7600 /busca/placa-de-video-rx-9060-xt /busca/placa-de-video-rx-9070 /busca/placa-de-video-arc-b580 /busca/fonte-650w-80-plus /busca/fonte-atx-750w /busca/fonte-850w-80-plus-gold");
+            b(w, "/hardware/placa-de-video--vga- /hardware/placa-de-video--vga-?page=2 /hardware/placa-de-video--vga-?page=3 /hardware/placa-de-video--vga-?page=4"); b(c1, ch + "placa-de-video " + ch + "fonte"); b(pl, pb + "rtx " + pb + "radeon " + pb + "fonte");
+            if (coolerPadrao) b(k, "/busca/air-cooler-120mm"); if (PoucaRam) { b(k, "/busca/memoria-ram-" + Ddr + "-16gb"); b(w, "/hardware/memoria-ram"); b(pl, pb + "memoria+" + Ddr); } return l;
         }
 
-        // Uma oferta por modelo: a própria loja ganha se a parceira não for ao menos 10% mais barata.
-        static List<Produto> Ofertas(IEnumerable<Produto> ps)
+        // Uma oferta por peça, a mais barata. Quem vende direto ganha de parceiro de marketplace que não seja ao menos 10% mais barato.
+        public static List<Produto> Ofertas(IEnumerable<Produto> ps)
         {
             var r = new List<Produto>();
-            foreach (var g in ps.GroupBy(p => p.Tipo + p.Modelo + (p.Tipo == "gpu" || p.Tipo == "ram" ? p.GB : 0)))
+            foreach (var g in ps.GroupBy(p => p.Chave))
             {
                 var o = g.OrderBy(p => p.Preco).ToList(); double med = o[o.Count / 2].Preco; o = o.Where(p => p.Preco >= med * .5).ToList(); // barato demais costuma ser golpe ou anúncio errado
-                var loja = o.FirstOrDefault(p => p.DaLoja); r.Add(loja != null && loja.Preco * .9 <= o[0].Preco ? loja : o[0]);
+                Func<List<Produto>, Produto> escolhe = x => { var direta = x.FirstOrDefault(p => p.DaLoja); return direta != null && direta.Preco * .9 <= x[0].Preco ? direta : x[0]; };
+                var m = escolhe(o); m.Outras = o.Where(p => p.Loja != m.Loja).GroupBy(p => p.Loja).Select(x => escolhe(x.ToList())).OrderBy(p => p.Preco).ToList(); r.Add(m);
             }
             return r;
         }
